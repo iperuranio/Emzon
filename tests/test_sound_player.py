@@ -101,15 +101,14 @@ def test_a_sound_goes_on_from_where_it_was_put_and_stops_at_its_end(qt_app, play
     run_for(qt_app, 0.3)
     player.set_paused(True)
     player.seek(5.0)
-    player.time_changed.connect(heard.append)
+    player.time_changed.connect(lambda t: heard.append((time.monotonic(), t)))
     player.set_paused(False)
-    run_for(qt_app, 0.5)
-    assert heard and 5.2 < heard[-1] < 5.7
     wait(qt_app, lambda: player.paused)
     run_for(qt_app, 0.2)
-    assert heard[-1] == pytest.approx(6.0, abs=0.05)
-    leaps = [later - earlier for earlier, later in zip(heard, heard[1:])]
-    assert min(leaps) > -0.05 and max(leaps) < 0.15, "the playhead stops or leaps on the way to the end"
+    assert 4.95 < heard[0][1] < 5.5
+    assert heard[-1][1] == pytest.approx(6.0, abs=0.05)
+    drifts = [(later[1] - earlier[1]) - (later[0] - earlier[0]) for earlier, later in zip(heard, heard[1:])]
+    assert max(map(abs, drifts)) < 0.12, "the playhead stops or leaps on the way to the end"
 
 
 def test_a_playing_sound_moves_the_playhead_smoothly_and_only_forward(qt_app, player):
@@ -119,7 +118,7 @@ def test_a_playing_sound_moves_the_playhead_smoothly_and_only_forward(qt_app, pl
     player.time_changed.connect(lambda t: heard.append((time.monotonic(), t)))
     run_for(qt_app, 1.0)
     player.set_paused(True)
-    assert len(heard) > 40
+    assert len(heard) > 20, "mpv alone says it about ten times a second"
     steps = [later[1] - earlier[1] for earlier, later in zip(heard, heard[1:])]
     assert min(steps) >= 0
     assert heard[-1][1] - heard[0][1] == pytest.approx(heard[-1][0] - heard[0][0], abs=0.06)

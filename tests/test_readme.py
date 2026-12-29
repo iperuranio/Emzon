@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from emzon.media.clips import VIDEO_EXTENSIONS
+from emzon.media.clips import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 ITALIAN = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -46,4 +46,4 @@ def test_local_files_exist(text):
 @pytest.mark.parametrize("text", [ITALIAN, ENGLISH], ids=["italian", "english"])
 def test_the_listed_formats_are_the_ones_it_opens(text):
     listed = next(line for line in text.splitlines() if ".mkv" in line)
-    assert set(re.findall(r"`(\.\w+)`", listed)) == set(VIDEO_EXTENSIONS)
+    assert re.findall(r"`(\.\w+)`", listed) == list(VIDEO_EXTENSIONS + AUDIO_EXTENSIONS)

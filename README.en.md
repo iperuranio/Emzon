@@ -33,6 +33,12 @@ NVIDIA ShadowPlay recordings run for minutes, but the part worth keeping is the 
 
 The button next to `Apri` shows the details of the open clip and a frame from every clip in the folder, newest first. `PgUp` and `PgDn` move between them, and the cuts you made stay where you left them while Emzon is open.
 
+### Audio files too
+
+![The window with a sound open: the wave is as tall as the window, with the part to keep between two violet lines](docs/images/sound.webp)
+
+A file that holds only audio opens the same way: the wave takes the place of the video, `Q` and `W` cut, `Enter` saves in the format chosen in the settings.
+
 ### Exports in a queue
 
 ![The render queue: an audio file already saved and a video in progress](docs/images/queue.webp)
@@ -46,7 +52,7 @@ Every export joins the queue with its own progress. When it is ready, a button s
 | `Space` | Play or pause |
 | `Q` | Cut everything before the playhead |
 | `W` | Cut everything after the playhead |
-| `Enter` | Save the video |
+| `Enter` | Save the video, or the audio of a file that has nothing else |
 | `A` | Save the audio only |
 | `←` `→` | Back or forward by 1 second |
 | `Shift` + `←` `→` | Back or forward by one frame |
@@ -74,11 +80,11 @@ You need 64-bit Windows 10 or 11. Hardware encoding needs an NVIDIA graphics car
 1. Download [`Emzon-Setup.exe`](https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe) and run it. It installs for your user, without administrator rights.
 2. Windows may warn that the app is unrecognised, because it is not signed: choose **More info**, then **Run anyway**.
 
-Emzon appears in the Start menu and under **Open with** for videos. To update it, run the Setup of the new version; to remove it, use Windows Settings.
+Emzon appears in the Start menu and under **Open with** for video and audio files. To update it, run the Setup of the new version; to remove it, use Windows Settings.
 
 To run it without installing, download [`Emzon-win-x64.zip`](https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-win-x64.zip), unzip it into a folder and run `Emzon.exe`.
 
-It opens `.mp4`, `.mkv`, `.mov`, `.m4v`, `.webm` and `.avi` files.
+It opens the video files `.mp4`, `.mkv`, `.mov`, `.m4v`, `.webm` and `.avi`, and the audio files `.mp3`, `.wav`, `.ogg`, `.opus`, `.flac`, `.m4a` and `.aiff`.
 
 ## Development
 
