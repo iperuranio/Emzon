@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import locale
 import logging
+import time as clock
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -19,6 +20,8 @@ log = logging.getLogger(__name__)
 
 # A seek that never reports back (a damaged file, the end of a clip) stops blocking after this.
 SEEK_GUARD_MS = 400
+# mpv says where a sound is about ten times a second: too few for a playhead crossing the window.
+SOUND_CLOCK_MS = 16
 
 
 class MpvWidget(QOpenGLWidget):
@@ -63,6 +66,18 @@ class MpvWidget(QOpenGLWidget):
         self._event_restart.connect(self._seek_done)
         self._seeking = False
         self._next_seek: float | None = None
+        self._video = True
+        self._closed = False
+        # mpv pauses by itself at the end of a file: a pause nobody asked for means the end.
+        self.ended = False
+        self._pause_asked = True
+        # Where a paused sound was last put. Until it plays, mpv reports it short by the audio
+        # already handed to the device (0.19 s measured), which would pull the playhead back.
+        self._placed: float | None = None
+        # The last position of a playing sound, and when it was read.
+        self._heard: tuple[float, float] | None = None
+        self._sound_clock = QTimer(self, interval=SOUND_CLOCK_MS, timerType=Qt.TimerType.PreciseTimer)
+        self._sound_clock.timeout.connect(self._follow_sound)
         self._seek_guard = QTimer(self, singleShot=True, interval=SEEK_GUARD_MS)
         self._seek_guard.timeout.connect(self._seek_done)
         self.player.observe_property("time-pos", lambda _name, value: self._time.emit(value))
@@ -73,14 +88,22 @@ class MpvWidget(QOpenGLWidget):
     def paused(self) -> bool:
         return bool(self.player.pause)
 
-    def open(self, path: Path, track_count: int, gains: Sequence[float], start: float) -> None:
-        self.player.pause = True
+    def open(self, path: Path, track_count: int, gains: Sequence[float], start: float, video: bool = True) -> None:
+        self.set_paused(True)
+        self.ended = False
         self._gains = list(gains)
         self.player["lavfi-complex"] = complex_graph(track_count)
         self.player.af = mix_filter(self._gains)
         self._seeking = False
         self._next_seek = None
-        if self._render is None:
+        self._pending = None
+        self._video = video
+        self._placed = self._heard = None
+        self._sound_clock.stop()
+        if not video:
+            # A sound needs no render context, and its cover art is not a picture to play.
+            self.player.loadfile(str(path), start=f"{start:.6f}", vid="no")
+        elif self._render is None:
             # Video output needs the render context, which exists once the widget has been shown.
             self._pending = (str(path), f"{start:.6f}")
         else:
@@ -88,7 +111,18 @@ class MpvWidget(QOpenGLWidget):
 
     @property
     def time(self) -> float | None:
-        return self.player.time_pos
+        if self._placed is not None:
+            return self._placed
+        return self.player.time_pos if self._video else self._sound_time()
+
+    def _sound_time(self) -> float | None:
+        """What is being heard right now; mpv's own time lags behind it by up to a tenth of a second."""
+        heard = self.player.audio_pts
+        if heard is None and self._heard is not None:
+            # The file is read to its end and the device is playing what it holds: time goes on.
+            before, position = self._heard
+            return position + clock.monotonic() - before
+        return self.player.time_pos if heard is None else max(0.0, heard)
 
     def frame_step(self, forward: bool) -> None:
         self.player.command("frame-step" if forward else "frame-back-step")
@@ -116,6 +150,10 @@ class MpvWidget(QOpenGLWidget):
         A flood of seeks would cancel each other before any frame appeared, so
         scrubbing would show almost nothing; this way every seek ends on screen.
         """
+        self._heard = None
+        self.ended = False
+        if not self._video and self.paused:
+            self._placed = time
         if self._seeking:
             self._next_seek = time
             return
@@ -131,9 +169,17 @@ class MpvWidget(QOpenGLWidget):
             self.seek(time)
 
     def set_paused(self, paused: bool) -> None:
+        self._pause_asked = paused
+        if not paused:
+            self._placed = None
+            self.ended = False
         self.player.pause = paused
 
     def shutdown(self) -> None:
+        # Signals mpv queued before closing still arrive, and must not reach a closed player.
+        self._closed = True
+        self._sound_clock.stop()
+        self._seek_guard.stop()
         self.makeCurrent()
         if self._render is not None:
             self._render.free()
@@ -171,12 +217,28 @@ class MpvWidget(QOpenGLWidget):
             self._event_restart.emit()
 
     def _on_time(self, value) -> None:
-        if value is not None:
+        if value is not None and not self._closed and self._placed is None and not self._sound_clock.isActive():
             self.time_changed.emit(float(value))
 
+    def _follow_sound(self) -> None:
+        if not self._seeking and (heard := self._sound_time()) is not None:
+            self._heard = (clock.monotonic(), heard)
+            self.time_changed.emit(heard)
+
     def _on_pause(self, value) -> None:
-        if value is not None:
-            self.pause_changed.emit(bool(value))
+        if value is None or self._closed:
+            return
+        if value and not self._pause_asked:
+            self.ended = True
+        if self._video:
+            self._sound_clock.stop()
+        elif value:
+            self._sound_clock.stop()
+            self._heard = None
+            self._on_time(self.time)
+        else:
+            self._sound_clock.start()
+        self.pause_changed.emit(bool(value))
 
     @staticmethod
     def _proc_address(_ctx, name: bytes) -> int:

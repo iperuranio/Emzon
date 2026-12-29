@@ -16,6 +16,7 @@ from PySide6.QtGui import QFontDatabase, QGuiApplication
 from emzon.export.jobs import AudioFormat, Kind, Request, command, destination
 from emzon.media.probe import probe
 from emzon.media.tools import find_tool, run
+from emzon.media.waveform import load_waveform
 from emzon.ui import theme
 
 
@@ -66,6 +67,10 @@ def _export_round_trip() -> str:
             if result.returncode != 0 or not request.partial.is_file():
                 raise RuntimeError(result.stderr.decode(errors="replace") or f"{kind.value} export failed")
             outcomes.append(f"{kind.value} {probe_duration(request.partial):.2f} s")
+        # The last one saved is a sound alone: Emzon opens those too.
+        sound = probe(request.partial)
+        if sound.has_video or not load_waveform(sound.path, 0).levels[0].any():
+            raise RuntimeError("the saved sound does not open as a sound")
         return ", ".join(outcomes)
 
 

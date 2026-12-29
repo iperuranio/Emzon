@@ -6,16 +6,19 @@ APP_NAME = "Emzon"
 
 OPEN = "Apri file"
 OPEN_SHORT = "Apri"
-OPEN_TIP = "Apri un video (Ctrl+O)"
-OPEN_DIALOG = "Apri un video"
+OPEN_TIP = "Apri un video o un file audio (Ctrl+O)"
+OPEN_DIALOG = "Apri un video o un file audio"
 OPEN_FOLDER = "Apri cartella"
 OPEN_FOLDER_TIP = "Apri una cartella di clip (Ctrl+Maiusc+O)"
 OPEN_FOLDER_DIALOG = "Apri una cartella di clip"
 REOPEN = "Riapri {name}"
 
 
-def video_filter(extensions: Sequence[str]) -> str:
-    return f"Video ({' '.join(f'*{e}' for e in extensions)});;Tutti i file (*)"
+def open_filter(videos: Sequence[str], sounds: Sequence[str]) -> str:
+    def group(name: str, extensions: Sequence[str]) -> str:
+        return f"{name} ({' '.join(f'*{e}' for e in extensions)})"
+
+    return ";;".join([group("Video e audio", [*videos, *sounds]), group("Video", videos), group("Audio", sounds), "Tutti i file (*)"])
 
 
 DROP_HINT = "Trascina qui una clip o una cartella"
@@ -38,6 +41,9 @@ MUTE_TIP = "Silenzia (tasto {key})"
 VOLUME_TIP = "Volume. Doppio clic: 100%"
 
 
+SOUND_VOLUME = "Volume"
+
+
 def track_name(position: int, title: str | None) -> str:
     return title or f"Traccia {position + 1}"
 
@@ -45,7 +51,8 @@ def track_name(position: int, title: str | None) -> str:
 LOADING = "Apertura…"
 OPEN_FAILED = "Impossibile aprire {name}"
 TOOL_MISSING = "Manca {tool} nella cartella di Emzon. Reinstalla Emzon."
-NO_VIDEO = "Il file non contiene una traccia video. Apri un file video."
+NOTHING_TO_PLAY = "Il file non contiene né video né audio. Apri un video o un file audio."
+EMPTY_SOUND = "Nel file non c’è audio da ascoltare. Aprine un altro."
 UNKNOWN_DURATION = "La durata non è leggibile. Se il gioco sta ancora registrando, aspetta che finisca."
 UNREADABLE = "FFmpeg non riesce a leggerlo: il file è danneggiato o ancora in scrittura."
 WAVEFORM_FAILED = "Onda non disponibile"
@@ -56,6 +63,7 @@ SAVE_VIDEO = "Salva video"
 SAVE_VIDEO_TIP = "Salva la selezione come video (Invio)"
 SAVE_AUDIO = "Salva audio"
 SAVE_AUDIO_TIP = "Salva solo l’audio della selezione (A)"
+SAVE_SOUND_TIP = "Salva la selezione (Invio o A)"
 PREVIOUS_TIP = "Clip precedente (PagSu)"
 NEXT_TIP = "Clip successiva (PagGiù)"
 SETTINGS = "Impostazioni"
@@ -87,8 +95,11 @@ AUDIO_FORMAT = "Formato audio"
 NO_CLIPS = "Nessuna clip in {name}"
 
 
-def no_clips_detail(extensions: Sequence[str]) -> str:
-    return f"La cartella non contiene video {', '.join(extensions[:-1])} o {extensions[-1]}."
+def no_clips_detail(videos: Sequence[str], sounds: Sequence[str]) -> str:
+    def either(extensions: Sequence[str]) -> str:
+        return f"{', '.join(extensions[:-1])} o {extensions[-1]}"
+
+    return f"La cartella non contiene video {either(videos)}, né file audio {either(sounds)}."
 
 
 QUIT_TITLE = "Export in corso"
@@ -108,6 +119,7 @@ AUTHOR = "Metessi"
 PREVIEW_FAILED = "Anteprima leggera non disponibile, si usa l’originale: {reason}"
 FOLDER_TIP = "Clip della cartella"
 FOLDER_COUNT = "{count} clip nella cartella"
+FOLDER_SOUNDS = "{count} file audio nella cartella"
 DETAIL_LABELS = {
     "length": "Durata",
     "resolution": "Risoluzione",

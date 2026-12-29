@@ -24,6 +24,19 @@ class Timeline:
         self.view_end = 0.0
         self.show_all()
 
+    def set_duration(self, duration: float) -> None:
+        """Correct a length that was a guess. The cuts and the view stay, as far as the file really goes."""
+        whole = self.view_start <= 0 and self.view_end >= self.duration
+        tail = self.tail_is_cut and self.cut_out < duration
+        self.duration = duration
+        self.cut_out = self.cut_out if tail else duration
+        self.cut_in = self.cut_in if self.cut_in < self.cut_out else 0.0
+        self.playhead = self.clamp_time(self.playhead)
+        if whole:
+            self.show_all()
+        else:
+            self.set_view(self.view_start, self.span)
+
     @property
     def span(self) -> float:
         return self.view_end - self.view_start

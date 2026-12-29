@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from emzon.media.clips import is_audio
 from emzon.media.probe import Clip
 from emzon.media.thumbnails import Thumbnails
 from emzon.timefmt import format_length
@@ -36,7 +37,7 @@ CLIP_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
 class ClipTiles(QStyledItemDelegate):
-    """A clip as a tile: a frame from it, its name, its length and size."""
+    """A clip as a tile: a frame from it (a sound shows its wave), its name, its length and size."""
 
     def __init__(self, thumbnails: Thumbnails | None, parent=None) -> None:
         super().__init__(parent)
@@ -88,7 +89,7 @@ class ClipTiles(QStyledItemDelegate):
         clip = index.data(CLIP_ROLE)
         if self.thumbnails is None or clip is None:
             return None
-        return self.thumbnails.get(clip.path, frame_time(clip.duration), False)
+        return self.thumbnails.get(clip.path, frame_time(clip.duration) if clip.has_video else None, False)
 
 
 def frame_time(duration: float) -> float:
@@ -120,6 +121,7 @@ class FolderPanel(QWidget):
         self._details.setContentsMargins(0, 0, 0, 0)
         self._details.setHorizontalSpacing(14)
         self._details.setVerticalSpacing(6)
+        self._names: dict[str, QLabel] = {}
         self._values: dict[str, QLabel] = {}
         for row, key in enumerate(strings.DETAIL_LABELS):
             label = QLabel(strings.DETAIL_LABELS[key])
@@ -128,7 +130,7 @@ class FolderPanel(QWidget):
             value.setFont(theme.mono_font(12))
             self._details.addWidget(label, row, 0)
             self._details.addWidget(value, row, 1)
-            self._values[key] = value
+            self._names[key], self._values[key] = label, value
         self._details.setColumnStretch(1, 1)
         self._details_box.hide()
         column.addWidget(self._details_box)
@@ -177,7 +179,7 @@ class FolderPanel(QWidget):
                 item.setData(PATH_ROLE, path)
                 self.list.addItem(item)
                 self._items[path] = item
-        self._list_title.setText(strings.FOLDER_COUNT.format(count=len(files)))
+        self._list_title.setText((strings.FOLDER_SOUNDS if files and is_audio(files[0]) else strings.FOLDER_COUNT).format(count=len(files)))
         item = self._items.get(current) if current else None
         if item is not None:
             self.list.setCurrentItem(item)
@@ -192,7 +194,7 @@ class FolderPanel(QWidget):
         item.setData(CLIP_ROLE, clip)
         parts = []
         if clip is not None:
-            parts.append(format_length(clip.duration))
+            parts.append(format_length(clip.duration, tenths=not clip.has_video))
         if size is not None:
             parts.append(format_size(size))
         item.setData(DETAIL_ROLE, "    ".join(parts))
@@ -207,13 +209,15 @@ class FolderPanel(QWidget):
         except OSError:
             size, modified = "?", "?"
         values = {
-            "length": format_length(clip.duration),
-            "resolution": f"{clip.width}×{clip.height}",
-            "fps": format_fps(clip.fps),
-            "codec": codec_name(clip.video_codec),
+            "length": format_length(clip.duration, tenths=not clip.has_video),
+            "resolution": f"{clip.width}×{clip.height}" if clip.has_video else None,
+            "fps": format_fps(clip.fps) if clip.has_video else None,
+            "codec": codec_name(clip.codec),
             "audio": str(len(clip.audio)),
             "size": size,
             "date": modified,
         }
         for key, value in values.items():
-            self._values[key].setText(value)
+            for label in (self._names[key], self._values[key]):
+                label.setVisible(value is not None)
+            self._values[key].setText(value or "")

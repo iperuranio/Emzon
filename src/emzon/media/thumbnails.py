@@ -1,4 +1,4 @@
-"""Frames for the video lane, decoded in the background and kept in memory."""
+"""Frames for the video lane and pictures of sounds, made in the background and kept in memory."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 
 from emzon.media.tools import find_tool, run
+from emzon.media.waveform import load_waveform
 
 log = logging.getLogger(__name__)
 
@@ -18,11 +19,17 @@ HEIGHT = 96
 CACHE_SIZE = 600
 WORKERS = 2
 TIMEOUT = 20
+GROUP = "thumbnails"
 
-Key = tuple[Path, float, bool]
+# Without a time the picture is the whole sound, not a frame.
+Key = tuple[Path, float | None, bool]
 
 
-def grab(path: Path, time: float, accurate: bool, height: int = HEIGHT) -> QImage:
+def grab(path: Path, time: float | None, accurate: bool, height: int = HEIGHT) -> QImage:
+    if time is None:
+        from emzon.ui.bars import wave_image
+
+        return wave_image(load_waveform(path, 0, group=GROUP), round(height * 16 / 9), height)
     args = [find_tool("ffmpeg"), "-v", "error", "-ss", f"{time:.3f}"]
     if not accurate:
         args.append("-noaccurate_seek")
@@ -48,9 +55,9 @@ class Thumbnails(QObject):
         for number in range(WORKERS):
             threading.Thread(target=self._work, name=f"thumbnails-{number}", daemon=True).start()
 
-    def get(self, path: Path, time: float, accurate: bool) -> QImage | None:
-        """The frame if it is ready; otherwise it is queued and None comes back."""
-        key = (path, round(time, 2), accurate)
+    def get(self, path: Path, time: float | None, accurate: bool) -> QImage | None:
+        """The picture if it is ready; otherwise it is queued and None comes back."""
+        key = (path, None if time is None else round(time, 2), accurate)
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
@@ -89,7 +96,7 @@ class Thumbnails(QObject):
             try:
                 image = grab(*key, height=self._height)
             except Exception as error:  # noqa: BLE001  one missing frame must not stop the others
-                log.warning("thumbnail at %.2f s of %s: %s", key[1], key[0].name, error)
+                log.warning("thumbnail of %s at %s: %s", key[0].name, "any time" if key[1] is None else f"{key[1]:.2f} s", error)
                 image = None
             with self._lock:
                 self._busy.discard(key)

@@ -17,6 +17,10 @@ From top to bottom:
 2. **Stage.** The video, 16:9, centred, rounded 12 px.
 3. **Timeline panel.** Overview, zoom funnel, ruler, video lane, one lane per audio track, transport bar.
 
+### A sound
+
+A file with no video opens in the same window. The timeline takes the place of the video, from the header to the bottom bar, and its lane grows with the window: the wave is the picture. Several tracks share the height. There is no video lane, no preview toggle and one save button, `Salva audio`, on `Enter`; `A` does the same. The playhead starts at the beginning, `Shift` + `←` `→` moves it by a hundredth of a second, and lengths under a minute keep one decimal (`8,9 s`). With one track, the gutter names its control `Volume`.
+
 The track gutter on the left of the timeline is 150 px wide and holds each track's name, volume and mute control.
 
 ## Timeline
@@ -26,7 +30,7 @@ The track gutter on the left of the timeline is 150 px wide and holds each track
 - **Overview.** The whole file, always. It is exactly as wide as the file appears in the fully zoomed out timeline below it. It shows cut parts hatched, the kept part tinted with violet bars standing out of the bar at its ends, the visible window as a white frame and the playhead as a white line with a dark halo and a caret above the bar.
 - **Funnel.** Two lines join the edges of the visible window in the overview to the edges of the file in the detail view. Fully zoomed out they are vertical; zooming in makes them converge on the magnified part.
 - **Readout.** Left of the overview: the length of the file currently visible, then the total (`12,0 s di 5:00`).
-- **File ends.** The detail view may run up to 2% past either end of the file. A real start or end is drawn as a rounded cap with a brighter edge and labelled `Inizio` or `Fine` on the ruler. Where the clip continues beyond the view, the lanes fade out at the edge instead.
+- **File ends.** The detail view may run up to 2% past either end of the file. A real start or end is drawn as a rounded cap with a brighter edge and labelled `Inizio` or `Fine` on the ruler; a time that would run into `Fine` is left out. Where the clip continues beyond the view, the lanes fade out at the edge instead.
 - **Cut parts** stay where they are, hatched. The timeline is never folded or rescaled around the selection, so its scale always matches the file.
 
 ### Mouse
@@ -47,7 +51,7 @@ The track gutter on the left of the timeline is 150 px wide and holds each track
 | `Space` | Play or pause |
 | `Q` | Cut the head at the playhead |
 | `W` | Cut the tail at the playhead |
-| `Enter` | Save the video |
+| `Enter` | Save the video, or the audio of a file without one |
 | `A` | Save the audio only |
 | `←` `→` | Move the playhead by 1 s |
 | `Shift` + `←` `→` | Move the playhead by one frame |
@@ -69,19 +73,20 @@ A toggle in the header, `Anteprima 1/2`, also in the settings. When on, the play
 
 ## Folder panel
 
-The panel toggle in the header slides a 360 px panel in from the left, pushing the video aside. On top, the open clip's details: length, resolution, frame rate, codec, audio tracks, size, date. Below, every clip of the folder as a tile, two per row: a frame from three quarters into the clip, its name, its length and size; the open one has a violet frame. A click opens a clip. The panel remembers whether it was open.
+The panel toggle in the header slides a 360 px panel in from the left, pushing the video aside. On top, the open clip's details: length, resolution, frame rate, codec, audio tracks, size, date. Below, every clip of the folder as a tile, two per row: a frame from three quarters into the clip, its name, its length and size; the open one has a violet frame. A click opens a clip. A sound shows its wave instead of a frame, and has no resolution or frame rate. The panel remembers whether it was open.
 
 ## Unreadable files
 
-Files too small to hold a video (under 16 KB, such as recordings that were never finished) are left out of a folder. A clip that turns out unreadable while browsing, opening a folder or reading the folder's details is dropped from the folder and Emzon moves on in the same direction; the error page appears only for a file opened on purpose, or when nothing readable is left. The error states the file, then what went wrong and what to do, wrapped over as many lines as it needs.
+Files too small to hold a video (under 16 KB, such as recordings that were never finished) are left out of a folder; a sound may be that short. A clip that turns out unreadable while browsing, opening a folder or reading the folder's details is dropped from the folder and Emzon moves on in the same direction; the error page appears only for a file opened on purpose, or when nothing readable is left. The error states the file, then what went wrong and what to do, wrapped over as many lines as it needs.
 
 ## Opening files
 
 - A file or folder can be opened from the header or dropped anywhere on the window. Dropping replaces the clip being edited, without asking.
+- Videos and sounds are never listed together: a file brings the others of its kind, and a folder opens its sounds only when it holds no video.
 - A folder opens its most recent clip first. `PgUp` and `PgDn` move through the others.
 - The open dialogs, for files and for folders, start in the folder of the last clip opened, remembered across restarts; the first time, and whenever that folder is gone, they start in the system Videos folder.
 - A clip remembers its cut points for the session, so coming back to it restores them.
-- A new clip opens with the playhead near the end, where the interesting part usually is.
+- A new clip opens with the playhead near the end, where the interesting part usually is; a sound opens at its beginning.
 
 ## Saving
 
@@ -131,7 +136,7 @@ Further tracks continue the violet scale, alternating lightness so neighbours st
 
 - The interface is in Italian. All strings live in one module so other languages can be added.
 - Sentence case, real accents, the `…` character. No angle quotes: a file or folder name stands on its own.
-- Times as `m:ss,cc` (`4:16,40`), durations under a minute as seconds (`10,00 s`). Decimal comma.
+- Times as `m:ss,cc` (`4:16,40`), durations under a minute as seconds (`10 s`, a sound `8,9 s`). Decimal comma.
 - Every visible string is a label, a value, a state or an action. Explanations go in tooltips.
 - Controls read verb plus object (`Taglia testa`, `Salva video`). Errors say what happened, why, and what to do.
 

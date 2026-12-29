@@ -128,3 +128,38 @@ def test_gpu_decoding_only_in_the_hardware_attempt(tmp_path):
     assert hardware[hardware.index("-hwaccel") + 1] == "auto"
     assert hardware.index("-hwaccel") < hardware.index("-i")
     assert "-hwaccel" not in software and "-hwaccel" not in audio
+
+
+@pytest.mark.skipif(not (FFMPEG and FFPROBE), reason="needs ffmpeg and ffprobe")
+@pytest.mark.parametrize("extension", [".mp3", ".wav", ".ogg", ".opus", ".flac", ".m4a", ".aiff"])
+def test_a_sound_is_cut_where_it_was_asked(tmp_path, extension):
+    """A click at 6.5 s, cut from 6 s on, sits at half a second in the saved file."""
+    from emzon.media.probe import probe
+    from emzon.media.waveform import PEAK_RATE, load_waveform
+
+    source = tmp_path / f"sound{extension}"
+    subprocess.run(
+        [FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=600:duration=9,volume='between(t,6.5,6.6)':eval=frame", str(source)],
+        check=True,
+    )
+    clip = probe(source)
+    assert not clip.has_video and clip.duration == pytest.approx(9, abs=0.1)
+    job = Request(source, Kind.AUDIO, 6.0, 8.0, (1.0,), clip.video_codec, destination(source, Kind.AUDIO, AudioFormat.WAV, None),
+                  audio_format=AudioFormat.WAV)
+    subprocess.run(command(FFMPEG, job, hardware=False), check=True, capture_output=True)
+    assert probe(job.partial).duration == pytest.approx(2.0, abs=0.01)
+    saved = load_waveform(job.partial, 0).levels[0]
+    assert (saved > saved.max() / 2).argmax() / PEAK_RATE == pytest.approx(0.5, abs=0.05)
+
+
+@pytest.mark.skipif(not (FFMPEG and FFPROBE), reason="needs ffmpeg and ffprobe")
+def test_an_uncut_tail_saves_to_the_real_end_whatever_length_was_declared(tmp_path):
+    source = tmp_path / "sound.wav"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=duration=9", str(source)], check=True)
+    # The length known so far is short of the truth: a guess from the bitrate, as for an MP3 without an index
+    job = Request(source, Kind.AUDIO, 2.0, 5.0, (1.0,), "", destination(source, Kind.AUDIO, AudioFormat.WAV, None),
+                  audio_format=AudioFormat.WAV, to_the_end=True)
+    subprocess.run(command(FFMPEG, job, hardware=False), check=True, capture_output=True)
+    saved = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(job.partial)],
+                           check=True, capture_output=True, text=True).stdout
+    assert float(saved) == pytest.approx(7.0, abs=0.01)

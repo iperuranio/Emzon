@@ -1,4 +1,4 @@
-"""The clips of a folder, newest first."""
+"""The clips of a folder, or its sounds, newest first."""
 
 from __future__ import annotations
 
@@ -7,12 +7,13 @@ from pathlib import Path, PurePath
 from emzon.export.jobs import PARTIAL_SUFFIX
 
 VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".m4v", ".webm", ".avi")
+AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".opus", ".flac", ".m4a", ".aiff")
 # Smaller than this, a file cannot hold a video: a recording that was never finished.
 MIN_SIZE = 16_000
 
 
-def is_video(path: Path) -> bool:
-    return path.suffix.lower() in VIDEO_EXTENSIONS and not path.stem.endswith(PARTIAL_SUFFIX)
+def is_audio(path: Path) -> bool:
+    return path.suffix.lower() in AUDIO_EXTENSIONS
 
 
 def display_name(path: PurePath) -> str:
@@ -20,9 +21,15 @@ def display_name(path: PurePath) -> str:
     return path.name or str(path)
 
 
-def clips_in(folder: Path) -> list[Path]:
+def clips_in(folder: Path, audio: bool = False) -> list[Path]:
+    """The videos of a folder, or its sounds: the two never share a list."""
+    extensions, smallest = (AUDIO_EXTENSIONS, 1) if audio else (VIDEO_EXTENSIONS, MIN_SIZE)
+
+    def belongs(path: Path) -> bool:
+        return path.suffix.lower() in extensions and not path.stem.endswith(PARTIAL_SUFFIX)
+
     try:
-        entries = [p for p in folder.iterdir() if p.is_file() and is_video(p) and _size(p) >= MIN_SIZE]
+        entries = [p for p in folder.iterdir() if p.is_file() and belongs(p) and _size(p) >= smallest]
     except OSError:
         return []
     return sorted(entries, key=lambda p: (-_modified(p), p.name.lower()))
@@ -51,15 +58,16 @@ class Playlist:
 
     @classmethod
     def around(cls, path: Path) -> Playlist:
-        """The clip's folder, positioned on the clip."""
-        files = clips_in(path.parent)
+        """The files of the clip's folder that are of its kind, positioned on the clip."""
+        files = clips_in(path.parent, audio=is_audio(path))
         if path not in files:
             files.insert(0, path)
         return cls(files, files.index(path))
 
     @classmethod
     def of_folder(cls, folder: Path) -> Playlist | None:
-        files = clips_in(folder)
+        """The videos of the folder; its sounds when it has no video."""
+        files = clips_in(folder) or clips_in(folder, audio=True)
         return cls(files) if files else None
 
     @property

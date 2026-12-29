@@ -145,3 +145,29 @@ def test_removing_a_cut_restores_that_end():
     assert (t.cut_in, t.cut_out) == (0, 40)
     t.clear_tail()
     assert (t.cut_in, t.cut_out) == (0, 300)
+
+
+def test_the_real_length_replaces_an_estimate_and_keeps_the_cuts():
+    short = Timeline(62.67, 100.0)
+    short.move_playhead(10.0)
+    short.cut_head()
+    short.set_duration(100.03)
+    assert (short.cut_in, short.cut_out, short.tail_is_cut) == (10.0, 100.03, False)
+    assert short.view_end > 100.03, "a view of the whole file still shows the whole file"
+
+    long = Timeline(103.84, 100.0)
+    long.set_view(20.0, 10.0)
+    long.move_playhead(50.0)
+    long.cut_tail()
+    long.move_playhead(90.0)
+    long.set_duration(60.0)
+    assert (long.cut_out, long.playhead) == (50.0, 60.0)
+    assert (long.view_start, long.span) == (20.0, 10.0)
+
+
+def test_cuts_past_the_real_end_are_dropped():
+    line = Timeline(100.0, 100.0)
+    line.move_playhead(80.0)
+    line.cut_head()
+    line.set_duration(60.0)
+    assert (line.cut_in, line.cut_out) == (0.0, 60.0)

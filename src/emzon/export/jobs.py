@@ -69,6 +69,8 @@ class Request:
     destination: Path
     audio_format: AudioFormat = AudioFormat.MP3
     replace_original: bool = False
+    # The length of a sound can be a guess: with its tail uncut, it is saved to wherever it really ends.
+    to_the_end: bool = False
 
     @property
     def duration(self) -> float:
@@ -124,8 +126,9 @@ def command(ffmpeg: Path | str, request: Request, hardware: bool) -> list[str]:
         args += ["-hwaccel", "auto"]
     args += [
         "-ss", f"{request.start:.6f}", "-i", str(request.source),
-        "-t", f"{request.duration:.6f}",
     ]
+    if not request.to_the_end:
+        args += ["-t", f"{request.duration:.6f}"]
     if request.gains:
         args += ["-filter_complex", mix_graph(request.gains)]
 

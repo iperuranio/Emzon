@@ -69,3 +69,13 @@ def test_decoding_a_real_track_finds_the_loud_part(tmp_path):
     assert peaks[3] == pytest.approx(0.125, abs=0.02)
     assert peaks[0] < 0.01 and peaks[5] < 0.01
     assert silent.peaks(0, 6, 6).max() < 0.01
+
+
+def test_the_picture_of_a_sound_is_tall_where_it_is_loud():
+    from emzon.ui.bars import wave_image
+
+    image = wave_image(burst_at(5.0), 320, 180)
+    drawn = [sum(image.pixelColor(x, y).alpha() > 40 for y in range(image.height())) for x in range(image.width())]
+    loud = max(drawn[150:180])
+    assert (image.width(), image.height()) == (320, 180)
+    assert loud > 100 and max(drawn[:100]) < 12 and max(drawn[220:]) < 12

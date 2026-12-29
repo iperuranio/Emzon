@@ -12,12 +12,12 @@ TIMEOUT = 20
 
 
 @pytest.fixture
-def isolated(monkeypatch):
+def isolated(monkeypatch, qt_app):
     """A channel name of its own, so a real Emzon on this machine is never touched."""
     name = f"emzon-test-{os.getpid()}-{time.monotonic_ns()}"
     monkeypatch.setenv("USERNAME", name)
     monkeypatch.setenv("USER", name)
-    return QCoreApplication.instance() or QCoreApplication([])
+    return qt_app
 
 
 def quit_command() -> subprocess.Popen:

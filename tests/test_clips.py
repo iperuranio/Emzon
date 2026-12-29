@@ -4,7 +4,7 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 
-from emzon.media.clips import VIDEO_EXTENSIONS, Playlist, clips_in, display_name
+from emzon.media.clips import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, Playlist, clips_in, display_name
 from emzon.ui import strings
 
 
@@ -90,6 +90,30 @@ def test_a_whole_drive_is_named_by_its_letter():
 
 def test_every_place_that_names_the_formats_agrees():
     installer = (Path(__file__).resolve().parents[1] / "packaging" / "emzon.iss").read_text(encoding="utf-8-sig")
-    assert re.findall(r"\*(\.\w+)", strings.video_filter(VIDEO_EXTENSIONS)) == list(VIDEO_EXTENSIONS)
-    assert re.findall(r"\.\w+", strings.no_clips_detail(VIDEO_EXTENSIONS)) == list(VIDEO_EXTENSIONS)
-    assert set(re.findall(r'SupportedTypes".*ValueName: "(\.\w+)"', installer)) == set(VIDEO_EXTENSIONS)
+    every = list(VIDEO_EXTENSIONS + AUDIO_EXTENSIONS)
+    both, videos, sounds, _anything = strings.open_filter(VIDEO_EXTENSIONS, AUDIO_EXTENSIONS).split(";;")
+    assert [re.findall(r"\*(\.\w+)", part) for part in (both, videos, sounds)] == [every, list(VIDEO_EXTENSIONS), list(AUDIO_EXTENSIONS)]
+    assert re.findall(r"\.\w+", strings.no_clips_detail(VIDEO_EXTENSIONS, AUDIO_EXTENSIONS)) == every
+    assert re.findall(r'SupportedTypes".*ValueName: "(\.\w+)"', installer) == every
+
+
+def test_a_sound_is_listed_with_the_sounds_of_its_folder(tmp_path):
+    clip = make(tmp_path, "clip.mp4", 5)
+    horn = make(tmp_path, "horn.mp3", 10)
+    bell = make(tmp_path, "bell.WAV", 20)
+    assert Playlist.around(horn).files == [horn, bell]
+    assert Playlist.around(clip).files == [clip]
+
+
+def test_a_folder_opens_its_sounds_only_when_it_has_no_video(tmp_path):
+    horn = make(tmp_path, "horn.mp3", 10)
+    assert Playlist.of_folder(tmp_path).files == [horn]
+    clip = make(tmp_path, "clip.mp4", 50)
+    assert Playlist.of_folder(tmp_path).files == [clip]
+
+
+def test_a_very_short_sound_is_still_a_sound(tmp_path):
+    click = tmp_path / "click.ogg"
+    click.write_bytes(b"x" * 900)
+    (tmp_path / "empty.ogg").write_bytes(b"")
+    assert clips_in(tmp_path, audio=True) == [click]

@@ -19,8 +19,9 @@ src/emzon/
   settings.py         persisted preferences
   media/
     probe.py          ffprobe → Clip (duration, frame rate, codecs, audio tracks)
+    clips.py          the formats Emzon opens and the files of a folder
     waveform.py       per-track peak data
-    thumbnails.py     frames for the video lane
+    thumbnails.py     frames for the video lane, pictures of sounds
     tools.py          locating and running ffmpeg and ffprobe
   player/
     mpv_widget.py     libmpv render API inside a QOpenGLWidget
@@ -35,6 +36,7 @@ src/emzon/
     strings.py        every visible string
     theme.py          design tokens
     icons.py          stroke icons
+    bars.py           waveforms as bars
     widgets.py        buttons shared by the window
     fonts/            Geist and Geist Mono (SIL Open Font License)
 ```
@@ -48,6 +50,12 @@ The video is drawn by libmpv's render API into a `QOpenGLWidget`. Qt owns the wi
 Decoding is done in software. Hardware decoders keep a pipeline of frames that must be drained at every seek: on a 1440p60 clip an exact seek took about 250 ms with hardware decoding and 27 ms in software. On a real 1080p120 ShadowPlay clip on a 16-core desktop processor, software decoding ran at 17.7 times real time using about 2% of the CPU, faster than the GPU path, which still spends CPU time copying frames back.
 
 Seeks are flow controlled: while one is in progress, newer targets replace each other and the latest is sent when the current frame is on screen. A flood of seeks would cancel each other before any frame appeared. Scrubbing a clip shaped like a ShadowPlay recording shows about 38 distinct frames per second this way, against 3 to 5 before.
+
+### Sounds
+
+A file without video plays with `vid=no`, which also keeps cover art out, and needs no render context, so it loads even if the video widget was never shown. mpv reports the position of a sound about ten times a second; while it plays, `mpv_widget.py` reads `audio-pts` every 16 ms instead. After a seek on a paused sound, mpv reports a position short by the audio already handed to the device (0.19 s measured), so until playback resumes the widget answers with the point it was asked for.
+
+The length a sound declares can be a guess from its bitrate or count the encoder's padding, so it is replaced by the decoded one as soon as the waveform is ready, and measured by decoding when the file declares none. An export with the tail uncut has no end time: it runs to wherever the file really ends.
 
 ### Mixing audio tracks
 
@@ -72,7 +80,7 @@ Each audio track is decoded once by FFmpeg to low-rate mono PCM and reduced to a
 Jobs run one at a time in a background thread, each as an FFmpeg process.
 
 - **Video:** re-encoded with NVENC in the source codec (`h264_nvenc`, `hevc_nvenc`, `av1_nvenc`) at a quality close to the source. Cuts are frame-accurate: the input is seeked to the head and the output runs for the exact selected duration. Audio tracks are mixed into one stereo track with the current volumes.
-- **Audio:** the same mix, encoded to the format chosen in the settings (MP3 by default).
+- **Audio:** the same mix, also for files that have only sound, encoded to the format chosen in the settings (MP3 by default).
 - If NVENC is not available, the job falls back to software encoding and the queue row says so.
 - Replacing the original writes the new file next to it first, then moves the original to the Recycle Bin, then renames the new file.
 
@@ -84,7 +92,7 @@ Before packaging, the build checks that FFmpeg has every encoder Emzon uses and 
 
 The installer also updates: it reads the installed version from the uninstall entry, compares it numerically and, when it differs, its pages say it is an update (or a downgrade), and it asks a running Emzon to close with `--quit` before replacing files. The build checks this path too, by faking an older installed version and running the setup again.
 
-The same folder also becomes `Emzon-Setup.exe` (Inno Setup, `packaging/emzon.iss`): a per-user install in `%LOCALAPPDATA%\Programs\Emzon` that needs no administrator rights, with the Start menu shortcut, an "Open with" entry for video files and an uninstaller. The build installs it silently, runs the self-test on the installed app and uninstalls it, checking that nothing is left behind.
+The same folder also becomes `Emzon-Setup.exe` (Inno Setup, `packaging/emzon.iss`): a per-user install in `%LOCALAPPDATA%\Programs\Emzon` that needs no administrator rights, with the Start menu shortcut, an "Open with" entry for video and audio files and an uninstaller. The build installs it silently, runs the self-test on the installed app and uninstalls it, checking that nothing is left behind.
 
 A tag `vX.Y.Z` must match `__version__` in `src/emzon/__init__.py`, otherwise the build stops. The release is created with its zip in one step.
 

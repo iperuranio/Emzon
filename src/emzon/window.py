@@ -1,7 +1,8 @@
-"""The main window: one clip, its video, its timeline."""
+"""The main window: one clip, its video, its timeline. A sound has no video: its wave takes that room."""
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,8 +28,8 @@ from PySide6.QtWidgets import (
 from emzon import settings
 from emzon.export.jobs import Kind, Request, destination, video_extension
 from emzon.export.queue import ExportQueue, Job
-from emzon.media.clips import VIDEO_EXTENSIONS, Playlist, display_name
-from emzon.media.probe import Clip, ProbeError, probe
+from emzon.media.clips import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, Playlist, display_name
+from emzon.media.probe import SHORTEST_SOUND, Clip, ProbeError, probe
 from emzon.media.thumbnails import Thumbnails
 from emzon.media import proxy, tools
 from emzon.media.tools import ToolMissing
@@ -52,12 +53,14 @@ END_TOLERANCE = 0.05
 LOADING_DELAY_MS = 300
 THUMBNAIL_REFRESH_MS = 80
 RECENT_NAME_WIDTH = 420
+LENGTH_TOLERANCE = 0.005
 
 
 @dataclass
 class Snapshot:
     """What the user did to a clip, kept for the session."""
 
+    declared: float
     duration: float
     playhead: float
     cut_in: float
@@ -282,7 +285,11 @@ class MainWindow(QMainWindow):
         column.addStretch(1)
         self.message_page = message
 
-        for page in (self.empty_page, self.video_page, self.message_page):
+        self.sound_page = QWidget()
+        frame = QVBoxLayout(self.sound_page)
+        frame.setContentsMargins(0, 0, 0, 0)
+
+        for page in (self.empty_page, self.video_page, self.sound_page, self.message_page):
             self.stage.addWidget(page)
         return self.stage
 
@@ -336,11 +343,15 @@ class MainWindow(QMainWindow):
         self.save_audio_button.clicked.connect(lambda: self.save(Kind.AUDIO))
         self.save_video_button = ActionButton(strings.SAVE_VIDEO, "film", "Invio", strings.SAVE_VIDEO_TIP, primary=True)
         self.save_video_button.clicked.connect(lambda: self.save(Kind.VIDEO))
+        self.save_sound_button = ActionButton(strings.SAVE_AUDIO, "wave", "Invio", strings.SAVE_SOUND_TIP, primary=True)
+        self.save_sound_button.clicked.connect(self.save_main)
+        self.save_sound_button.hide()
         actions = QHBoxLayout()
         actions.setSpacing(10)
         actions.addStretch(1)
         actions.addWidget(self.save_audio_button)
         actions.addWidget(self.save_video_button)
+        actions.addWidget(self.save_sound_button)
 
         left, right, middle = QWidget(), QWidget(), QWidget()
         left.setLayout(times)
@@ -364,8 +375,8 @@ class MainWindow(QMainWindow):
             "W": self.cut_tail,
             "F": self.fit_selection,
             "A": lambda: self.save(Kind.AUDIO),
-            "Return": lambda: self.save(Kind.VIDEO),
-            "Enter": lambda: self.save(Kind.VIDEO),
+            "Return": self.save_main,
+            "Enter": self.save_main,
             "Left": lambda: self.step(-1.0),
             "Right": lambda: self.step(1.0),
             "Shift+Left": lambda: self.step_frames(-1),
@@ -388,7 +399,7 @@ class MainWindow(QMainWindow):
         return str(settings.dialog_start(self.preferences.last_folder, settings.videos_folder()))
 
     def choose_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, strings.OPEN_DIALOG, self._dialog_start(), strings.video_filter(VIDEO_EXTENSIONS))
+        path, _ = QFileDialog.getOpenFileName(self, strings.OPEN_DIALOG, self._dialog_start(), strings.open_filter(VIDEO_EXTENSIONS, AUDIO_EXTENSIONS))
         if path:
             self.open_path(Path(path))
 
@@ -405,7 +416,7 @@ class MainWindow(QMainWindow):
         if path.is_dir():
             playlist = Playlist.of_folder(path)
             if playlist is None:
-                self._show_message(strings.NO_CLIPS.format(name=display_name(path)), strings.no_clips_detail(VIDEO_EXTENSIONS), error=True)
+                self._show_message(strings.NO_CLIPS.format(name=display_name(path)), strings.no_clips_detail(VIDEO_EXTENSIONS, AUDIO_EXTENSIONS), error=True)
                 return
         else:
             playlist = Playlist.around(path)
@@ -429,6 +440,7 @@ class MainWindow(QMainWindow):
         self._generation += 1
         self._player_ready = False
         self._playing = None
+        self._resume_after_scrub = False
         self._loading_path = path
         self._loading_failed = path
         self.player.set_paused(True)
@@ -471,43 +483,74 @@ class MainWindow(QMainWindow):
             track.failed = error is not None
             if error:
                 log.warning("waveform of track %d: %s", rest[0] + 1, error)
+            self._settle_length()
             self.timeline.refresh()
 
     def _load(self, clip: Clip) -> None:
         self.clip = clip
         self.model = Timeline(clip.duration, clip.fps)
-        self.model.move_playhead(max(0.0, clip.duration - START_BEFORE_END))
+        if clip.has_video:
+            self.model.move_playhead(max(0.0, clip.duration - START_BEFORE_END))
         self.tracks = [Track(strings.track_name(t.position, t.title)) for t in clip.audio]
+        if not clip.has_video and len(self.tracks) == 1:
+            self.tracks[0].name = strings.SOUND_VOLUME
         self._restore(clip)
-        self.timeline.set_content(self.model, self.tracks, clip.path, self.thumbnails)
+        self.timeline.set_content(self.model, self.tracks, clip.path, self.thumbnails, clip.has_video)
         self._play_file(self._preview_source(clip))
         for track in clip.audio:
             self.tasks.submit(("waveform", self._generation, track.position), load_waveform, clip.path, track.position)
-        self.stage.setCurrentWidget(self.video_page)
+        self._arrange(clip.has_video)
         self.panel.show()
-        self.folder_panel.show_clip(clip)
         self._sync_chrome()
+        self._show_details(dataclasses.replace(clip, duration=self.model.duration))
+        self._update_labels()
+        self._center_controls()
+
+    def _settle_length(self) -> None:
+        """The length a sound declares can be a guess, or count padding: once decoded, the real one is known."""
+        if self.clip.has_video or any(t.waveform is None for t in self.tracks):
+            return
+        real = max(t.waveform.duration for t in self.tracks)
+        if real < SHORTEST_SOUND or abs(real - self.model.duration) < LENGTH_TOLERANCE:
+            return
+        self.model.set_duration(real)
+        self._show_details(dataclasses.replace(self.clip, duration=real))
+        self._update_labels()
+
+    def _show_details(self, clip: Clip) -> None:
+        self.folder_panel.show_clip(clip)
         try:
             self._library[clip.path] = (clip, clip.path.stat().st_size)
-            self.folder_panel.set_detail(clip.path, *self._library[clip.path])
         except OSError:
-            pass
-        self._update_labels()
+            return
+        self.folder_panel.set_detail(clip.path, *self._library[clip.path])
+
+    def _arrange(self, has_video: bool) -> None:
+        """Under a video, the timeline sits in the panel; a sound's timeline takes the whole stage."""
+        home = self.panel if has_video else self.sound_page
+        if self.timeline.parentWidget() is not home:
+            home.layout().insertWidget(0, self.timeline)
+            self.timeline.show()
+        self.stage.setCurrentWidget(self.video_page if has_video else self.sound_page)
+        self.save_audio_button.setVisible(has_video)
+        self.save_video_button.setVisible(has_video)
+        self.save_sound_button.setVisible(not has_video)
 
     def _remember(self) -> None:
         if self.clip is None or self.model is None:
             return
         m = self.model
         self.memory[self.clip.path] = Snapshot(
-            m.duration, m.playhead, m.cut_in, m.cut_out, m.view_start, m.view_end,
+            self.clip.duration, m.duration, m.playhead, m.cut_in, m.cut_out, m.view_start, m.view_end,
             [t.gain for t in self.tracks], [t.muted for t in self.tracks],
         )
 
     def _restore(self, clip: Clip) -> None:
         snapshot = self.memory.get(clip.path)
-        if snapshot is None or abs(snapshot.duration - clip.duration) > 0.01 or len(snapshot.gains) != len(self.tracks):
+        if snapshot is None or abs(snapshot.declared - clip.duration) > 0.01 or len(snapshot.gains) != len(self.tracks):
             return
         m = self.model
+        m.set_duration(snapshot.duration)
         m.move_playhead(snapshot.playhead)
         m.cut_in, m.cut_out = snapshot.cut_in, snapshot.cut_out
         m.set_view(snapshot.view_start, snapshot.view_end - snapshot.view_start)
@@ -538,7 +581,7 @@ class MainWindow(QMainWindow):
         has_folder = self.playlist is not None
         for widget in (self.open_button, self.header_divider, self.folder_button, self.file_label):
             widget.setVisible(has_folder)
-        self.preview_button.setVisible(self.clip is not None)
+        self.preview_button.setVisible(self.clip is not None and self.clip.has_video)
         panel_open = has_folder and self.preferences.folder_panel
         if panel_open != self.folder_panel.is_open:
             self.folder_panel.set_open(panel_open, animated)
@@ -605,10 +648,12 @@ class MainWindow(QMainWindow):
         self._playing = None
         if isinstance(error, ToolMissing):
             detail = strings.TOOL_MISSING.format(tool=error.args[0])
-        elif isinstance(error, ProbeError) and str(error) == "no video stream":
-            detail = strings.NO_VIDEO
+        elif isinstance(error, ProbeError) and str(error) == "nothing to play":
+            detail = strings.NOTHING_TO_PLAY
         elif isinstance(error, ProbeError) and str(error) == "unknown duration":
             detail = strings.UNKNOWN_DURATION
+        elif isinstance(error, ProbeError) and str(error) == "empty sound":
+            detail = strings.EMPTY_SOUND
         else:
             detail = strings.UNREADABLE
         self._show_message(strings.OPEN_FAILED.format(name=self.file_label.text()), detail, error=True)
@@ -651,7 +696,7 @@ class MainWindow(QMainWindow):
     def toggle_play(self) -> None:
         if self.model is None or not self._player_ready:
             return
-        if self.player.paused and self.model.playhead >= self.model.duration - END_TOLERANCE:
+        if self.player.paused and (self.player.ended or self.model.playhead >= self.model.duration - END_TOLERANCE):
             self._seek(self.model.cut_in)
         self.player.set_paused(not self.player.paused)
 
@@ -674,13 +719,13 @@ class MainWindow(QMainWindow):
         self._playing = path
         self._player_ready = False
         gains = [0.0 if t.muted else t.gain for t in self.tracks]
-        self.player.open(path, len(self.tracks), gains, self.model.playhead)
+        self.player.open(path, len(self.tracks), gains, self.model.playhead, video=self.clip.has_video)
 
     def _preview_source(self, clip: Clip) -> Path:
         """The preview copy if it is ready; otherwise the clip, while the copy is made."""
         scale = self.preferences.preview_scale
         self.preview_button.set_progress(None)
-        if scale == 1:
+        if scale == 1 or not clip.has_video:
             return clip.path
         try:
             ready = proxy.existing(clip.path, scale)
@@ -779,6 +824,9 @@ class MainWindow(QMainWindow):
             return
         if not self.player.paused:
             self.player.set_paused(True)
+        if not self.clip.has_video:
+            self.step(frames / self.model.fps)
+            return
         self._flush_seek()
         self.player.frame_step(frames > 0)
 
@@ -831,18 +879,24 @@ class MainWindow(QMainWindow):
             return False
         if self.model.selection < 1 / self.model.fps:
             return False
-        return kind is Kind.VIDEO or bool(self.tracks)
+        return self.clip.has_video if kind is Kind.VIDEO else bool(self.tracks)
 
     def _update_labels(self) -> None:
         if self.model is None:
             return
         self.time_label.setText(format_time(self.model.playhead))
-        self.length_label.setText(format_length(self.model.duration))
-        self.selection_label.setText(format_length(self.model.selection))
+        tenths = self.clip is not None and not self.clip.has_video
+        self.length_label.setText(format_length(self.model.duration, tenths))
+        self.selection_label.setText(format_length(self.model.selection, tenths))
         self.save_video_button.setEnabled(self._can_save(Kind.VIDEO))
         self.save_audio_button.setEnabled(self._can_save(Kind.AUDIO))
+        self.save_sound_button.setEnabled(self._can_save(Kind.AUDIO))
 
     # Saving
+
+    def save_main(self) -> None:
+        """What Enter saves: the video, or the sound of a file that has only that."""
+        self.save(Kind.VIDEO if self.clip is None or self.clip.has_video else Kind.AUDIO)
 
     def save(self, kind: Kind) -> None:
         if not self._can_save(kind):
@@ -858,8 +912,9 @@ class MainWindow(QMainWindow):
             replace = False
         if not replace:
             target = destination(clip.path, kind, prefs.audio_format, prefs.export_folder, self.queue.reserved())
-        # The frame under the playhead when the tail was cut belongs to the clip.
-        end = min(m.duration, m.cut_out + 1 / m.fps) if m.tail_is_cut else m.duration
+        # The frame under the playhead when the tail was cut belongs to the clip; a sound ends on the cut.
+        frame = 1 / m.fps if clip.has_video else 0.0
+        end = min(m.duration, m.cut_out + frame) if m.tail_is_cut else m.duration
         request = Request(
             source=clip.path,
             kind=kind,
@@ -870,6 +925,7 @@ class MainWindow(QMainWindow):
             destination=target,
             audio_format=prefs.audio_format,
             replace_original=replace,
+            to_the_end=not clip.has_video and not m.tail_is_cut,
         )
         job = self.queue.add(request)
         job.note = note

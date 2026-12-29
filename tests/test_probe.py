@@ -34,6 +34,34 @@ def test_cover_art_is_not_the_video():
         parse_probe(data, Path("song.mp3"))
 
 
+def test_a_sound_opens_without_a_video_even_with_cover_art():
+    data = {
+        "streams": [
+            {"codec_type": "audio", "codec_name": "mp3", "channels": 2},
+            {"codec_type": "video", "codec_name": "mjpeg", "width": 600, "height": 600, "disposition": {"attached_pic": 1}},
+        ],
+        "format": {"duration": "8.9"},
+    }
+    clip = parse_probe(data, Path("horn.mp3"))
+    assert not clip.has_video and clip.duration == 8.9
+    assert clip.codec == "mp3" and len(clip.audio) == 1
+    assert parse_probe(SHADOWPLAY, Path("clip.mp4")).has_video
+
+
+def test_a_sound_without_a_length_is_measured():
+    data = {"streams": [{"codec_type": "audio", "codec_name": "flac"}], "format": {}}
+    assert parse_probe(data, Path("piped.flac"), measure=lambda: 12.5).duration == 12.5
+    with pytest.raises(ProbeError):
+        parse_probe(data, Path("piped.flac"), measure=lambda: 0.0)
+    with pytest.raises(ProbeError):
+        parse_probe({"streams": SHADOWPLAY["streams"], "format": {}}, Path("clip.mp4"), measure=lambda: 12.5)
+
+
+def test_a_video_whose_codec_has_no_name_is_still_a_video():
+    data = {**SHADOWPLAY, "streams": [{"codec_type": "video", "width": 640, "height": 360}]}
+    assert parse_probe(data, Path("odd.avi")).has_video
+
+
 def test_missing_duration_is_an_error():
     data = {"streams": SHADOWPLAY["streams"], "format": {}}
     with pytest.raises(ProbeError):

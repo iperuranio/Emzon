@@ -22,7 +22,12 @@ def format_span(seconds: float) -> str:
     return format_time(seconds, 0)
 
 
-def format_length(seconds: float) -> str:
-    """A length in whole seconds: 10 s under a minute, 4:12 from there on."""
+def format_length(seconds: float, tenths: bool = False) -> str:
+    """A length in whole seconds: 10 s under a minute, 4:12 from there on.
+
+    A sound can last less than a second, so under a minute it may ask for tenths: 8,9 s.
+    """
+    if tenths and round(seconds, 1) < 60:
+        return f"{max(0.0, seconds):.1f} s".replace(".", ",")
     whole = round(max(0.0, seconds))
     return f"{whole} s" if whole < 60 else format_time(whole, 0)

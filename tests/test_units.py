@@ -17,3 +17,4 @@ def test_codec_names():
     assert codec_name("h264") == "H.264"
     assert codec_name("hevc") == "HEVC"
     assert codec_name("vp8") == "VP8"
+    assert [codec_name(c) for c in ("pcm_u8", "pcm_s32le", "adpcm_ms", "mp3")] == ["PCM", "PCM", "ADPCM", "MP3"]

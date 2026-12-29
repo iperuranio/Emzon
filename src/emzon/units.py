@@ -1,6 +1,7 @@
 """Sizes, frame rates and codecs as the interface shows them."""
 
-CODECS = {"h264": "H.264", "hevc": "HEVC", "av1": "AV1", "vp9": "VP9", "mpeg4": "MPEG-4", "prores": "ProRes"}
+CODECS = {"h264": "H.264", "hevc": "HEVC", "av1": "AV1", "vp9": "VP9", "mpeg4": "MPEG-4", "prores": "ProRes",
+          "vorbis": "Vorbis", "opus": "Opus"}
 
 
 def format_size(size: int) -> str:
@@ -19,4 +20,7 @@ def format_fps(fps: float) -> str:
 
 
 def codec_name(codec: str) -> str:
+    family = codec.split("_")[0]
+    if family in ("pcm", "adpcm"):
+        return family.upper()
     return CODECS.get(codec, codec.upper() or "?")

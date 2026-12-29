@@ -1,4 +1,7 @@
-"""The timeline panel: overview, zoom funnel, ruler, one lane per audio track."""
+"""The timeline panel: overview, zoom funnel, ruler, one lane per audio track.
+
+Under a video the lanes have a fixed height; a sound alone gives its lanes all the height there is.
+"""
 
 from __future__ import annotations
 
@@ -7,11 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
+    QFontMetricsF,
     QLinearGradient,
     QMouseEvent,
     QPainter,
@@ -29,6 +33,7 @@ from emzon.media.waveform import Waveform
 from emzon.timefmt import format_span, format_time
 from emzon.timeline.model import END_MARGIN, Timeline
 from emzon.ui import icons, strings, theme
+from emzon.ui.bars import BAR_STEP, draw_bars
 
 PAD_X = 24
 PAD_TOP = 12
@@ -43,7 +48,6 @@ LANE_H = 64
 LANE_GAP = 6
 TILE_STEPS = (0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300)
 ACCURATE_TILES_BELOW = 4.0
-BAR_STEP = 3
 MAX_GAIN = 1.5
 WHEEL_ZOOM = 0.25
 WHEEL_PAN = 0.1
@@ -51,8 +55,11 @@ HANDLE_REACH = 6
 EDGE_PAN_MS = 16
 EDGE_PAN_FULL = 160
 EDGE_PAN_SHARE = 0.04
-TICK_STEPS = (0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600)
+TICK_STEPS = (0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 MAX_TICKS = 10
+# What a time label leaves free beside the start and the end of the file, for their names.
+NAME_ROOM = 48
+LABEL_GAP = 8
 
 
 @dataclass
@@ -77,6 +84,7 @@ class TimelineView(QWidget):
         self.model: Timeline | None = None
         self.tracks: list[Track] = []
         self.path: Path | None = None
+        self.has_video = True
         self.thumbnails: Thumbnails | None = None
         self._cache: QPixmap | None = None
         self._drag: str | None = None
@@ -88,8 +96,14 @@ class TimelineView(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
-    def set_content(self, model: Timeline, tracks: list[Track], path: Path, thumbnails: Thumbnails | None) -> None:
+    def set_content(
+        self, model: Timeline, tracks: list[Track], path: Path | None, thumbnails: Thumbnails | None, has_video: bool = True
+    ) -> None:
+        # A drag begun on the previous file would never see its release if the timeline changes place.
+        self._drag = None
+        self._edge_timer.stop()
         self.model = model
+        self.has_video = has_video
         self.tracks = tracks
         self.path = path
         self.thumbnails = thumbnails
@@ -112,7 +126,9 @@ class TimelineView(QWidget):
         return QSize(640, self._height())
 
     def _height(self) -> int:
-        return round(self._lanes_bottom()) + PAD_BOTTOM
+        """The height the content needs; a sound takes more when there is more."""
+        lanes = len(self.tracks) * (LANE_H + LANE_GAP) - LANE_GAP
+        return round(self._lanes_top() + lanes) + PAD_BOTTOM
 
     # Geometry
 
@@ -139,18 +155,27 @@ class TimelineView(QWidget):
     def _video_top(self) -> float:
         return self._ruler_top() + RULER_H
 
+    def _lanes_top(self) -> float:
+        return self._video_top() + (VIDEO_H + LANE_GAP if self.has_video else 0)
+
+    def _lane_height(self) -> float:
+        if self.has_video or not self.tracks:
+            return LANE_H
+        room = self.height() - PAD_BOTTOM - self._lanes_top() + LANE_GAP
+        return max(LANE_H, room / len(self.tracks) - LANE_GAP)
+
     def _lane_top(self, position: int) -> float:
-        return self._video_top() + VIDEO_H + LANE_GAP + position * (LANE_H + LANE_GAP)
+        return self._lanes_top() + position * (self._lane_height() + LANE_GAP)
 
     def _lanes_bottom(self) -> float:
         return self._lane_top(len(self.tracks)) - LANE_GAP
 
     def _slider(self, position: int) -> QRectF:
-        top = self._lane_top(position) + LANE_H / 2 + 6
+        top = self._lane_top(position) + self._lane_height() / 2 + 6
         return QRectF(PAD_X + 28, top, GUTTER - 28, 14)
 
     def _mute(self, position: int) -> QRectF:
-        top = self._lane_top(position) + LANE_H / 2 + 2
+        top = self._lane_top(position) + self._lane_height() / 2 + 2
         return QRectF(PAD_X - 2, top, 22, 22)
 
     def _file_span(self) -> tuple[float, float]:
@@ -184,7 +209,8 @@ class TimelineView(QWidget):
         self._paint_overview(p)
         self._paint_funnel(p)
         self._paint_ruler(p)
-        self._paint_video(p)
+        if self.has_video:
+            self._paint_video(p)
         for position, track in enumerate(self.tracks):
             self._paint_lane(p, position, track)
             self._paint_gutter(p, position, track)
@@ -202,7 +228,8 @@ class TimelineView(QWidget):
         offset = p.fontMetrics().horizontalAdvance(span) + 6
         p.setFont(theme.mono_font(12))
         p.setPen(theme.FAINT)
-        p.drawText(QPointF(PAD_X + 24 + offset, y + 5), f"{strings.VIEW_OF} {format_time(self.model.duration, 0)}")
+        total = format_time(self.model.duration, 0) if self.has_video else format_span(self.model.duration)
+        p.drawText(QPointF(PAD_X + 24 + offset, y + 5), f"{strings.VIEW_OF} {total}")
 
     def _paint_overview(self, p: QPainter) -> None:
         m = self.model
@@ -213,7 +240,7 @@ class TimelineView(QWidget):
 
         loudest = self._combined_peaks(0.0, m.duration, int(rect.width() / BAR_STEP))
         if loudest is not None:
-            self._draw_bars(p, np.sqrt(loudest), rect.adjusted(0, 3, 0, -3), QColor("#4A4160"), 1.4)
+            draw_bars(p, np.sqrt(loudest), rect.adjusted(0, 3, 0, -3), QColor("#4A4160"), 1.4)
 
         p.save()
         clip = QPainterPath()
@@ -258,28 +285,44 @@ class TimelineView(QWidget):
         p.setPen(QPen(QColor(236, 232, 244, 90), 1))
         p.drawPolygon(polygon)
 
+    def _ruler_step(self) -> float:
+        return next((s for s in TICK_STEPS if self.model.span / s <= MAX_TICKS), TICK_STEPS[-1])
+
+    def _ruler_ticks(self) -> list[float]:
+        m, step = self.model, self._ruler_step()
+        first = max(1, math.ceil(max(m.view_start, 0.0) / step - 1e-9))
+        last = math.ceil((min(m.view_end, m.duration) - 1e-6) / step)
+        return [number * step for number in range(first, last)]
+
+    def _ruler_labels(self) -> list[tuple[float, float, str]]:
+        """Left edge, right edge and text of every time that has room, clear of the cuts and of the end's name."""
+        m, step = self.model, self._ruler_step()
+        decimals = 2 if step < 0.1 or step == 0.25 else 1 if step < 1 else 0
+        metrics = QFontMetricsF(theme.mono_font(11))
+        handles = [self._x(t) for t, cut in ((m.cut_in, m.head_is_cut), (m.cut_out, m.tail_is_cut)) if cut]
+        free = self._x(0.0) + NAME_ROOM if m.view_start <= 0 else -math.inf
+        limit = self._x(m.duration) - NAME_ROOM if m.view_end >= m.duration else math.inf
+        labels = []
+        for tick in self._ruler_ticks():
+            text = format_time(tick, decimals)
+            left = self._x(tick) + 6
+            right = left + metrics.horizontalAdvance(text)
+            if free <= left and right <= limit and not any(left - 18 <= h <= right + 12 for h in handles):
+                labels.append((left, right, text))
+                free = right + LABEL_GAP
+        return labels
+
     def _paint_ruler(self, p: QPainter) -> None:
         m = self.model
         top = self._ruler_top()
-        left, width = self._content()
-        step = next((s for s in TICK_STEPS if m.span / s <= MAX_TICKS), TICK_STEPS[-1])
-        decimals = 2 if step < 0.1 or step == 0.25 else 1 if step < 1 else 0
+        p.setPen(QPen(QColor("#2F2A3B"), 1))
+        for tick in self._ruler_ticks():
+            x = self._x(tick)
+            p.drawLine(QPointF(x, top), QPointF(x, top + RULER_H))
         p.setFont(theme.mono_font(11))
-        handles = [self._x(t) for t, cut in ((m.cut_in, m.head_is_cut), (m.cut_out, m.tail_is_cut)) if cut]
-        first = math.ceil(max(m.view_start, 0.0) / step - 1e-9)
-        tick = first * step
-        while tick < min(m.view_end, m.duration) - 1e-6:
-            if tick > 1e-6:
-                x = self._x(tick)
-                p.setPen(QPen(QColor("#2F2A3B"), 1))
-                p.drawLine(QPointF(x, top), QPointF(x, top + RULER_H))
-                label = format_time(tick, decimals)
-                label_end = x + 6 + p.fontMetrics().horizontalAdvance(label)
-                if not any(x - 12 <= h <= label_end + 12 for h in handles):
-                    p.setPen(theme.FAINT)
-                    p.drawText(QPointF(x + 6, top + 14), label)
-            first += 1
-            tick = first * step
+        p.setPen(theme.FAINT)
+        for left, _right, text in self._ruler_labels():
+            p.drawText(QPointF(left, top + 14), text)
 
         p.setFont(theme.ui_font(11, QFont.Weight.DemiBold))
         if m.view_start <= 0:
@@ -364,7 +407,7 @@ class TimelineView(QWidget):
         start, end = self._file_span()
         if end <= start:
             return
-        rect = QRectF(start, self._lane_top(position), end - start, LANE_H)
+        rect = QRectF(start, self._lane_top(position), end - start, self._lane_height())
         path = self._lane_path(rect)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(theme.LANE)
@@ -381,7 +424,7 @@ class TimelineView(QWidget):
             gain = 0.0 if track.muted else track.gain
             p.save()
             p.setClipPath(path)
-            self._draw_bars(p, np.sqrt(np.minimum(peaks * gain, 1.0)), rect.adjusted(0, 3, 0, -3), theme.track_color(position), 2.2)
+            draw_bars(p, np.sqrt(np.minimum(peaks * gain, 1.0)), rect.adjusted(0, 3, 0, -3), theme.track_color(position), 2.2)
             p.restore()
 
         p.setPen(QPen(theme.LINE_STRONG, 2))
@@ -391,16 +434,16 @@ class TimelineView(QWidget):
             p.drawLine(QPointF(rect.right() - 1, rect.top() + 4), QPointF(rect.right() - 1, rect.bottom() - 4))
 
     def _paint_gutter(self, p: QPainter, position: int, track: Track) -> None:
-        top = self._lane_top(position)
+        middle = self._lane_top(position) + self._lane_height() / 2
         value = f"{round(track.gain * 100)}%"
         p.setFont(theme.mono_font(12))
         value_width = p.fontMetrics().horizontalAdvance(value)
         p.setPen(theme.MUTED)
-        p.drawText(QPointF(PAD_X + GUTTER - value_width, top + LANE_H / 2 - 6), value)
+        p.drawText(QPointF(PAD_X + GUTTER - value_width, middle - 6), value)
         p.setFont(theme.ui_font(13, QFont.Weight.Medium))
         p.setPen(theme.TEXT if not track.muted else theme.FAINT)
         name = p.fontMetrics().elidedText(track.name, Qt.TextElideMode.ElideRight, int(GUTTER - value_width - 10))
-        p.drawText(QPointF(PAD_X, top + LANE_H / 2 - 6), name)
+        p.drawText(QPointF(PAD_X, middle - 6), name)
 
         icons.paint(p, "speaker-off" if track.muted else "speaker", self._mute(position).adjusted(3, 3, -3, -3), theme.MUTED)
 
@@ -486,20 +529,6 @@ class TimelineView(QWidget):
         return np.max(waves, axis=0) if waves else None
 
     @staticmethod
-    def _draw_bars(p: QPainter, peaks: np.ndarray, rect: QRectF, color: QColor, width: float) -> None:
-        if len(peaks) == 0:
-            return
-        pen = QPen(color, width)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(pen)
-        step = rect.width() / len(peaks)
-        middle = rect.center().y()
-        reach = rect.height() / 2 - width / 2
-        xs = rect.left() + (np.arange(len(peaks)) + 0.5) * step
-        halves = np.maximum(0.4, peaks * reach)
-        p.drawLines([QLineF(x, middle - h, x, middle + h) for x, h in zip(xs.tolist(), halves.tolist())])
-
-    @staticmethod
     def _hatch(p: QPainter, rect: QRectF) -> None:
         if rect.width() <= 0:
             return
@@ -531,7 +560,7 @@ class TimelineView(QWidget):
                 return strings.MUTE_TIP.format(key=position + 1) if position < 9 else ""
             if self._slider(position).adjusted(-8, -6, 8, 6).contains(pos):
                 return strings.VOLUME_TIP
-            if QRectF(PAD_X, self._lane_top(position), GUTTER, 24).contains(pos) and track.name:
+            if QRectF(PAD_X, self._lane_top(position) + self._lane_height() / 2 - 24, GUTTER, 24).contains(pos) and track.name:
                 return track.name
         return ""
 
