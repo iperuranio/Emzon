@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from emzon.export.jobs import PARTIAL_SUFFIX
 
-VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".m4v", ".webm", ".avi"}
+VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".m4v", ".webm", ".avi")
 # Smaller than this, a file cannot hold a video: a recording that was never finished.
 MIN_SIZE = 16_000
 
 
 def is_video(path: Path) -> bool:
     return path.suffix.lower() in VIDEO_EXTENSIONS and not path.stem.endswith(PARTIAL_SUFFIX)
+
+
+def display_name(path: PurePath) -> str:
+    """What to call a file or folder on screen: a whole drive has no name but its path."""
+    return path.name or str(path)
 
 
 def clips_in(folder: Path) -> list[Path]:

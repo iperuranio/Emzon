@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from emzon import settings
 from emzon.export.jobs import Kind, Request, destination, video_extension
 from emzon.export.queue import ExportQueue, Job
-from emzon.media.clips import Playlist
+from emzon.media.clips import VIDEO_EXTENSIONS, Playlist, display_name
 from emzon.media.probe import Clip, ProbeError, probe
 from emzon.media.thumbnails import Thumbnails
 from emzon.media import proxy, tools
@@ -51,6 +51,7 @@ START_BEFORE_END = 30.0
 END_TOLERANCE = 0.05
 LOADING_DELAY_MS = 300
 THUMBNAIL_REFRESH_MS = 80
+RECENT_NAME_WIDTH = 420
 
 
 @dataclass
@@ -387,7 +388,7 @@ class MainWindow(QMainWindow):
         return str(settings.dialog_start(self.preferences.last_folder, settings.videos_folder()))
 
     def choose_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, strings.OPEN_DIALOG, self._dialog_start(), strings.VIDEO_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, strings.OPEN_DIALOG, self._dialog_start(), strings.video_filter(VIDEO_EXTENSIONS))
         if path:
             self.open_path(Path(path))
 
@@ -404,7 +405,7 @@ class MainWindow(QMainWindow):
         if path.is_dir():
             playlist = Playlist.of_folder(path)
             if playlist is None:
-                self._show_message(strings.NO_CLIPS.format(name=path.name), strings.NO_CLIPS_DETAIL, error=True)
+                self._show_message(strings.NO_CLIPS.format(name=display_name(path)), strings.no_clips_detail(VIDEO_EXTENSIONS), error=True)
                 return
         else:
             playlist = Playlist.around(path)
@@ -544,7 +545,9 @@ class MainWindow(QMainWindow):
         last = self.preferences.last_folder
         self.recent_button.setVisible(not has_folder and last is not None and last.is_dir())
         if last is not None:
-            self.recent_button.setText(strings.REOPEN.format(name=last.name))
+            name = self.recent_button.fontMetrics().elidedText(display_name(last), Qt.TextElideMode.ElideMiddle, RECENT_NAME_WIDTH)
+            # A single & in a button marks a shortcut letter and disappears.
+            self.recent_button.setText(strings.REOPEN.format(name=name.replace("&", "&&")))
             self.recent_button.setToolTip(str(last))
         self._update_folder_panel()
 

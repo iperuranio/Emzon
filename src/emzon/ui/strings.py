@@ -1,5 +1,7 @@
 """Every string the interface shows."""
 
+from collections.abc import Sequence
+
 APP_NAME = "Emzon"
 
 OPEN = "Apri file"
@@ -9,8 +11,12 @@ OPEN_DIALOG = "Apri un video"
 OPEN_FOLDER = "Apri cartella"
 OPEN_FOLDER_TIP = "Apri una cartella di clip (Ctrl+Maiusc+O)"
 OPEN_FOLDER_DIALOG = "Apri una cartella di clip"
-REOPEN = "Riapri «{name}»"
-VIDEO_FILTER = "Video (*.mp4 *.mkv *.mov *.webm *.avi);;Tutti i file (*)"
+REOPEN = "Riapri {name}"
+
+
+def video_filter(extensions: Sequence[str]) -> str:
+    return f"Video ({' '.join(f'*{e}' for e in extensions)});;Tutti i file (*)"
+
 
 DROP_HINT = "Trascina qui una clip o una cartella"
 
@@ -37,7 +43,7 @@ def track_name(position: int, title: str | None) -> str:
 
 
 LOADING = "Apertura…"
-OPEN_FAILED = "Impossibile aprire «{name}»"
+OPEN_FAILED = "Impossibile aprire {name}"
 TOOL_MISSING = "Manca {tool} nella cartella di Emzon. Reinstalla Emzon."
 NO_VIDEO = "Il file non contiene una traccia video. Apri un file video."
 UNKNOWN_DURATION = "La durata non è leggibile. Se il gioco sta ancora registrando, aspetta che finisca."
@@ -78,8 +84,13 @@ VIDEO_SAVE_REPLACE = "Sostituisci l’originale"
 VIDEO_SAVE_REPLACE_TIP = "Il file originale va nel Cestino e al suo posto resta la versione tagliata"
 AUDIO_FORMAT = "Formato audio"
 
-NO_CLIPS = "Nessuna clip in «{name}»"
-NO_CLIPS_DETAIL = "La cartella non contiene video .mp4, .mkv, .mov, .m4v, .webm o .avi."
+NO_CLIPS = "Nessuna clip in {name}"
+
+
+def no_clips_detail(extensions: Sequence[str]) -> str:
+    return f"La cartella non contiene video {', '.join(extensions[:-1])} o {extensions[-1]}."
+
+
 QUIT_TITLE = "Export in corso"
 QUIT_TEXT = "Chiudendo Emzon gli export in coda vengono annullati."
 QUIT_CONFIRM = "Chiudi e annulla"

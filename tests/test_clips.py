@@ -1,9 +1,11 @@
 import os
-from pathlib import Path
+import re
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
-from emzon.media.clips import Playlist, clips_in
+from emzon.media.clips import VIDEO_EXTENSIONS, Playlist, clips_in, display_name
+from emzon.ui import strings
 
 
 def make(folder, name, age):
@@ -79,3 +81,15 @@ def test_dropping_another_clip_keeps_the_current_one():
 def test_dropping_the_only_clip_leaves_nothing():
     playlist = Playlist([Path("a.mp4")])
     assert playlist.drop(Path("a.mp4")) is None and playlist.files == []
+
+
+def test_a_whole_drive_is_named_by_its_letter():
+    assert display_name(PureWindowsPath("D:/")) == "D:\\"
+    assert display_name(PureWindowsPath("D:/Video/Clip.mp4")) == "Clip.mp4"
+
+
+def test_every_place_that_names_the_formats_agrees():
+    installer = (Path(__file__).resolve().parents[1] / "packaging" / "emzon.iss").read_text(encoding="utf-8-sig")
+    assert re.findall(r"\*(\.\w+)", strings.video_filter(VIDEO_EXTENSIONS)) == list(VIDEO_EXTENSIONS)
+    assert re.findall(r"\.\w+", strings.no_clips_detail(VIDEO_EXTENSIONS)) == list(VIDEO_EXTENSIONS)
+    assert set(re.findall(r'SupportedTypes".*ValueName: "(\.\w+)"', installer)) == set(VIDEO_EXTENSIONS)

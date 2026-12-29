@@ -53,7 +53,8 @@ The track gutter on the left of the timeline is 150 px wide and holds each track
 | `Shift` + `←` `→` | Move the playhead by one frame |
 | `F` | Fit the selection; press again for the whole file |
 | `PgUp` `PgDn` | Previous or next clip in the folder |
-| `Ctrl` + `O` | Open a file or folder |
+| `Ctrl` + `O` | Open a file |
+| `Ctrl` + `Shift` + `O` | Open a folder |
 | `1` to `9` | Mute or unmute track n |
 
 `Q` and `W` also work during playback, cutting where the playhead is at that instant. Cutting the head past the current tail resets the tail to the end of the file, and the reverse.
@@ -129,14 +130,14 @@ Further tracks continue the violet scale, alternating lightness so neighbours st
 ## Copy
 
 - The interface is in Italian. All strings live in one module so other languages can be added.
-- Sentence case, real accents, «caporali», the `…` character.
+- Sentence case, real accents, the `…` character. No angle quotes: a file or folder name stands on its own.
 - Times as `m:ss,cc` (`4:16,40`), durations under a minute as seconds (`10,00 s`). Decimal comma.
 - Every visible string is a label, a value, a state or an action. Explanations go in tooltips.
 - Controls read verb plus object (`Taglia testa`, `Salva video`). Errors say what happened, why, and what to do.
 
 ## States
 
-- **Empty:** the app icon, `Trascina qui una clip o una cartella`, `Apri file` (primary, `Ctrl+O`) beside `Apri cartella` (`Ctrl+Maiusc+O`), and `Riapri «cartella»` for the last folder used, when it still exists. No panel, no clip controls.
+- **Empty:** the app icon, `Trascina qui una clip o una cartella`, `Apri file` (primary, `Ctrl+O`) beside `Apri cartella` (`Ctrl+Maiusc+O`), and `Riapri` with the name of the last folder used, when it still exists. No panel, no clip controls.
 - **Dragging a file over the window:** a violet frame over the whole window.
 - **Loading:** the previous view stays until the clip is ready; `Apertura…` appears only if opening takes longer than 300 ms.
 - **Error:** the file name in red, then what went wrong and what to do, in one sentence.
