@@ -1,88 +1,98 @@
-# Emzon
+<p align="center"><img src="packaging/icon.png" width="104" alt=""></p>
+<h1 align="center">Emzon</h1>
+<p align="center">Apri una clip di gioco, togli quello che non serve, salvala. In pochi secondi.</p>
+<p align="center"><a href="https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe"><b>Scarica Emzon per Windows</b></a></p>
+<p align="center">Italiano &nbsp;&nbsp;&nbsp; <a href="README.en.md">English</a></p>
 
-[Italiano](#italiano) | [English](#english)
+![La finestra di Emzon: il video in alto, sotto la timeline con la parte da tenere fra due linee viola](docs/images/main.webp)
 
-## Italiano
+Le registrazioni di NVIDIA ShadowPlay durano minuti, ma quello che vuoi tenere sono gli ultimi secondi. Emzon apre la clip con la testina già a 30 secondi dalla fine, taglia testa e coda con un tasto ciascuna e salva in sottofondo, così passi subito alla clip successiva.
 
-Emzon serve a una cosa sola: aprire una clip di gioco, togliere quello che non serve e salvarla, in pochi secondi.
+## Come funziona
 
-Le registrazioni di NVIDIA ShadowPlay durano spesso minuti, ma quello che interessa sono gli ultimi secondi. Emzon apre il file con la testina già vicino alla fine, ti fa zoomare sul punto giusto, taglia testa e coda con un tasto e mette l'export in coda, così passi subito alla clip successiva.
+![Dal file intero allo zoom sul finale, poi il taglio della testa, quello della coda e il salvataggio](docs/images/cut.webp)
 
-### Cosa fa
+1. Trascina nella finestra una clip o una cartella.
+2. Gira la rotella sul punto che ti interessa: la timeline si ingrandisce attorno al cursore.
+3. `Q` toglie tutto quello che c'è prima della testina, `W` tutto quello che c'è dopo.
+4. `Invio` salva il video, `A` solo l'audio.
 
-- Apre un video o una cartella, anche trascinandoli nella finestra. Si lavora su una clip alla volta e si passa alle altre della stessa cartella con `PagSu` e `PagGiù`, dalla più recente.
-- Taglio preciso al fotogramma alla posizione della testina.
-- Riproduce insieme tutte le tracce audio, come quelle di ShadowPlay con gioco e microfono separati, ognuna con il suo volume.
-- Salva il video accanto all'originale con `_edited` nel nome, oppure solo l'audio (MP3, WAV o OGG), per esempio per una soundboard.
-- Gli export finiscono in una coda: l'encoding usa NVENC della scheda NVIDIA, con l'encoding sulla CPU se NVENC non c'è, e intanto si continua a lavorare.
-- Nelle impostazioni si sceglie una cartella fissa per gli export, oppure di sostituire l'originale mandandolo nel Cestino.
+## Cosa fa
 
-### Tasti
+- **Taglio al fotogramma.** Il video salvato comincia e finisce esattamente dove hai messo i tagli. Le linee di taglio si trascinano, e il fotogramma sotto si vede nel video.
+- **Tutte le tracce audio insieme.** Gioco e microfono, che ShadowPlay registra separati, si sentono insieme, ognuno con il suo volume. Nel file salvato diventano una traccia sola, mescolata come la senti.
+- **Solo l'audio, se serve.** MP3, WAV o OGG, per esempio per una soundboard.
+- **Una coda per i salvataggi.** L'encoding usa NVENC della scheda NVIDIA, o la CPU se NVENC non c'è, e intanto continui a lavorare.
+- **L'originale resta com'è.** La copia va accanto all'originale con `_edited` nel nome; da `.webm` e `.avi` esce un `.mp4`. Nelle impostazioni puoi scegliere una cartella fissa, oppure di sostituire l'originale, che finisce nel Cestino.
+- **Anteprima leggera.** Per le clip pesanti la riproduzione può girare a metà risoluzione. Il file salvato parte sempre dall'originale.
+- **Nessun account e nessuna connessione.** I video restano sul tuo computer.
+
+### Tutta la cartella a portata di mano
+
+![Il pannello della cartella: i dati della clip aperta e un fotogramma di ogni clip](docs/images/folder.webp)
+
+Il pulsante accanto ad `Apri` mostra i dati della clip aperta e un fotogramma di ogni clip della cartella, dalla più recente. `PagSu` e `PagGiù` passano da una all'altra, e i tagli già fatti restano dove li hai lasciati finché Emzon è aperto.
+
+### I salvataggi in coda
+
+![La coda di rendering: un audio già salvato e un video in corso](docs/images/queue.webp)
+
+Ogni salvataggio finisce in coda con il suo avanzamento. Quando è pronto, un pulsante lo mostra nella cartella.
+
+## Tasti
 
 | Tasto | Azione |
 | --- | --- |
 | `Spazio` | Riproduci o ferma |
-| `Q` | Taglia la testa alla testina |
-| `W` | Taglia la coda alla testina |
+| `Q` | Taglia tutto prima della testina |
+| `W` | Taglia tutto dopo la testina |
 | `Invio` | Salva il video |
 | `A` | Salva solo l'audio |
-| `←` `→` | Testina indietro o avanti di 1 secondo |
-| `Maiusc` + `←` `→` | Un fotogramma indietro o avanti |
+| `←` `→` | Indietro o avanti di 1 secondo |
+| `Maiusc` + `←` `→` | Indietro o avanti di un fotogramma |
 | `F` | Inquadra la selezione, di nuovo per tutto il file |
 | `PagSu` `PagGiù` | Clip precedente o successiva |
 | `1` … `9` | Silenzia o riattiva una traccia |
 | `Ctrl` + `O` | Apri un file |
+| `Ctrl` + `Maiusc` + `O` | Apri una cartella |
 
-Sulla timeline la rotellina zooma attorno al cursore, `Maiusc` + rotellina o la rotella premuta spostano la vista, un clic sposta la testina senza avviare la riproduzione. Le linee di taglio si trascinano e il tasto destro le toglie.
+## Mouse sulla timeline
 
-Per clip molto pesanti l'anteprima può girare a metà risoluzione: Emzon ne prepara una copia leggera in background, mentre gli export usano sempre l'originale. Il pannello a sinistra mostra le clip della cartella e i dati di quella aperta.
+| Gesto | Azione |
+| --- | --- |
+| Clic | Sposta la testina, senza avviare la riproduzione |
+| Trascina | Scorri il video |
+| Rotella | Ingrandisci o riduci attorno al cursore |
+| `Maiusc` + rotella, o trascina con la rotella premuta | Sposta la vista |
+| Trascina una linea di taglio | Sposta il taglio |
+| Tasto destro su una linea di taglio | Togli il taglio |
 
-### Installazione
+## Installazione
 
-Scarica `Emzon-Setup.exe` dall'[ultima release](https://github.com/iperuranio/Emzon/releases/latest) e avvialo: si installa per il tuo utente, senza permessi di amministratore, con la voce nel menu Start e in «Apri con» per i video. Si disinstalla dalle Impostazioni di Windows.
+Serve Windows 10 o 11 a 64 bit. Per l'encoding hardware, una scheda NVIDIA. L'interfaccia è in italiano.
 
-Windows potrebbe avvisare che l'app non è riconosciuta, perché non è firmata: scegli «Ulteriori informazioni» e poi «Esegui comunque».
+1. Scarica [`Emzon-Setup.exe`](https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe) e avvialo. Si installa per il tuo utente, senza permessi di amministratore.
+2. Windows può avvisare che l'app non è riconosciuta, perché non è firmata: scegli **Ulteriori informazioni**, poi **Esegui comunque**.
 
-Chi preferisce la versione portatile scarica `Emzon-win-x64.zip`, lo estrae in una cartella e avvia `Emzon.exe`.
+Emzon compare nel menu Start e in **Apri con** per i video. Per aggiornarlo avvia il Setup della nuova versione, per toglierlo usa le Impostazioni di Windows.
 
-Serve Windows 10 o 11 a 64 bit; per l'encoding hardware, una scheda NVIDIA.
+Per usarlo senza installarlo scarica [`Emzon-win-x64.zip`](https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-win-x64.zip), estrailo in una cartella e avvia `Emzon.exe`.
 
-## English
+Apre file `.mp4`, `.mkv`, `.mov`, `.m4v`, `.webm` e `.avi`.
 
-Emzon does one thing: open a game clip, cut what you don't need, save it, in a few seconds.
+## Sviluppo
 
-NVIDIA ShadowPlay recordings often run for minutes while the part worth keeping is the last few seconds. Emzon opens the file with the playhead already near the end, lets you zoom to the right spot, trims head and tail with a single key and queues the export, so you can move straight to the next clip.
-
-### Features
-
-- Open a video or a whole folder, drag and drop included. One clip at a time; `PgUp` and `PgDn` move through the rest of the folder, newest first.
-- Frame-accurate trimming at the playhead.
-- Every audio track plays at once, such as ShadowPlay's separate game and microphone tracks, each with its own volume.
-- Save the video next to the original with `_edited` in the name, or the audio only (MP3, WAV or OGG), for a soundboard for instance.
-- Exports run in a queue while you keep working, encoded with NVENC on NVIDIA cards and on the CPU otherwise.
-- Settings let you pick a fixed export folder, or replace the original and move it to the Recycle Bin.
-
-### Installation
-
-Download `Emzon-Setup.exe` from the [latest release](https://github.com/iperuranio/Emzon/releases/latest) and run it: it installs for your user, without administrator rights, adds a Start menu entry and an "Open with" entry for videos, and uninstalls from Windows Settings.
-
-Windows may warn that the app is unrecognised, because it is not signed: choose "More info", then "Run anyway".
-
-For a portable copy, download `Emzon-win-x64.zip`, unzip it and run `Emzon.exe`.
-
-Requires 64-bit Windows 10 or 11; hardware encoding needs an NVIDIA graphics card.
-
-### Development
+Emzon è scritto in Python con PySide6, libmpv e FFmpeg. Serve Python 3.12 o successivo.
 
 ```
-python -m venv .venv
+python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m emzon
 .venv/bin/python -m pytest
 ```
 
-During development FFmpeg, FFprobe and libmpv come from the system (on macOS: `brew install ffmpeg mpv`). The Windows build bundles pinned copies; see `docs/architecture.md` and `THIRD_PARTY.md`.
+In sviluppo FFmpeg, FFprobe e libmpv sono quelli del sistema: `brew install ffmpeg mpv` su macOS, `apt install python3-venv ffmpeg libmpv2` su Debian. La versione per Windows ne include copie a versione bloccata. L'architettura è in [`docs/architecture.md`](docs/architecture.md), le regole dell'interfaccia in [`docs/design.md`](docs/design.md).
 
-## License
+## Licenza
 
-GPL-3.0. See `LICENSE` and `THIRD_PARTY.md`.
+GPL-3.0: vedi [`LICENSE`](LICENSE) e [`THIRD_PARTY.md`](THIRD_PARTY.md). Il gioco nelle immagini non esiste: è una clip generata per provare Emzon.
