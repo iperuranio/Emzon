@@ -67,7 +67,7 @@ class Waveform:
         return values
 
 
-def load_waveform(path: Path, position: int) -> Waveform:
+def load_waveform(path: Path, position: int, group: str = GROUP) -> Waveform:
     """Decode one track at a low rate, keeping only the peaks, so hours of audio stay small."""
     args = [
         find_tool("ffmpeg"), "-v", "error", "-i", path,
@@ -78,15 +78,15 @@ def load_waveform(path: Path, position: int) -> Waveform:
     chunk_bytes = block * 2 * 4096
     peaks: list[np.ndarray] = []
     leftover = b""
-    with Stream(args, group=GROUP) as process:
-        while data := process.stdout.read(chunk_bytes):
+    with Stream(args, group=group) as tool:
+        while data := tool.stdout.read(chunk_bytes):
             data = leftover + data
             usable = len(data) - len(data) % (block * 2)
             leftover = data[usable:]
             samples = np.frombuffer(data[:usable], dtype=np.int16).astype(np.float32)
             peaks.append(np.abs(samples / 32768.0).reshape(-1, block).max(axis=1))
-        errors = process.stderr.read().decode(errors="replace").strip()
-        code = process.wait()
+        code = tool.wait()
+        errors = tool.errors()
     if code != 0:
         raise WaveformError(errors or "ffmpeg failed")
     return Waveform(np.concatenate(peaks) if peaks else np.zeros(1, dtype=np.float32))

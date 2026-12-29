@@ -76,14 +76,14 @@ def build(
     errors: list[str] = []
     for hardware in (True, False):
         errors = []
-        with Stream(command(source, scale, partial, hardware), group=GROUP) as process:
-            for raw in process.stdout:
+        with Stream(command(source, scale, partial, hardware), group=GROUP) as tool:
+            for raw in tool.stdout:
                 line = raw.decode(errors="replace")
                 fraction = parse_progress(line, duration)
                 if fraction is not None:
                     progress(fraction)
-            errors = process.stderr.read().decode(errors="replace").strip().splitlines()
-            code = process.wait()
+            code = tool.wait()
+            errors = tool.errors().splitlines()
         if code == 0:
             os.replace(partial, target)
             prune(folder or cache_dir(), keep=target)

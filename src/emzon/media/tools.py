@@ -5,11 +5,15 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
 # Background tools never show a console and yield to whatever else runs, games first.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
+# What is kept of a tool's complaints: a damaged file can cause megabytes of them.
+ERRORS_KEPT = 65_536
 
 _running: dict[subprocess.Popen, str] = {}
 _lock = threading.Lock()
@@ -61,26 +65,41 @@ def run(
 
 
 class Stream:
-    """A running tool whose output is read as it comes; stoppable like `run`."""
+    """A running tool whose output is read as it comes; stoppable like `run`.
+
+    Its errors go to a file: in a pipe nobody reads until the end, enough of them would stop the tool.
+    """
 
     def __init__(self, args: list[str | Path], group: str = "") -> None:
+        self._errors = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
             [str(a) for a in args],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=self._errors,
             creationflags=NO_WINDOW,
         )
+        self.stdout = self.process.stdout
         with _lock:
             _running[self.process] = group
 
-    def __enter__(self) -> subprocess.Popen:
-        return self.process
+    def __enter__(self) -> Stream:
+        return self
+
+    def wait(self) -> int:
+        return self.process.wait()
+
+    def errors(self) -> str:
+        """What the tool complained about, once it has ended; the beginning, where the cause is."""
+        self._errors.seek(0)
+        return self._errors.read(ERRORS_KEPT).decode(errors="replace").strip()
 
     def __exit__(self, *_) -> None:
         if self.process.poll() is None:
             self.process.kill()
         self.process.wait()
+        self.stdout.close()
+        self._errors.close()
         with _lock:
             _running.pop(self.process, None)
 
