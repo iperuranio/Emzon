@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Emzon: taglia le clip di gioco</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Emzon taglia le clip di gioco con due tasti. Provalo qui, poi scaricalo per Windows: è gratis e a codice aperto." />
+    <link rel="canonical" href="https://emzon.metessi.dev/" />
+    <meta name="theme-color" content="#ece8f4" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Emzon" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:url" content="https://emzon.metessi.dev/" />
+    <meta property="og:title" content="Taglia le tue clip di gioco con due tasti" />
+    <meta property="og:description" content="Emzon per Windows: gratis, a codice aperto, senza account." />
+    <meta property="og:image" content="https://emzon.metessi.dev/media/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="La pagina di Emzon con una clip di gioco, i tasti Q e W e la timeline" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preload" href="fonts/Gabarito.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="in top">
+      <img src="mark.svg" alt="" width="44" height="44" />Emzon
+      <nav class="quiet"><a href="#funzioni">Funzioni</a><a href="https://github.com/iperuranio/Emzon">GitHub</a></nav>
+      <a class="go small" data-get data-short href="https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe"><span>Scarica per Windows</span></a>
+    </header>
+    <main>
+      <section id="toy" aria-label="Prova a tagliare una clip">
+        <div class="in bench">
+          <div>
+            <h1 class="stack">
+              <span id="ask">Taglia le tue clip di gioco con due tasti</span><span id="done" aria-hidden="true">Fatto: da 35 a <span id="kept">13</span> secondi</span>
+            </h1>
+            <p class="say" id="say" aria-live="polite">Provalo su questa: aspetta il punto giusto, o trascina la testina, e premi Q.</p>
+            <div class="caps">
+              <div><button class="cap next" id="kq" aria-describedby="cq">Q</button><span id="cq">Taglia prima</span></div>
+              <div><button class="cap" id="kw" aria-describedby="cw">W</button><span id="cw">Taglia dopo</span></div>
+              <div>
+                <button class="cap" id="ke" aria-describedby="lsave" disabled>Invio</button
+                ><span class="stack"><span id="lsave">Salva</span><span id="lagain" aria-hidden="true">Ricomincia</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="screen">
+            <video id="video" src="media/clip.mp4" muted playsinline preload="auto" aria-label="Una corsa di barche a vela sulla sabbia"></video>
+            <button id="toggle" aria-label="Riproduci o ferma">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path id="ip" d="M8 5v14l11-7z" />
+                <path id="is" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+              </svg>
+            </button>
+            <div class="saved" id="saved" aria-hidden="true">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#6f4fe0"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12l5 5 9-10" /></svg
+              >Clip salvata
+            </div>
+          </div>
+        </div>
+        <div class="line" id="line" tabindex="0" role="slider" aria-label="Testina" aria-valuemin="0" aria-valuemax="35" aria-valuenow="0">
+          <div class="hold"><canvas id="lanes"></canvas></div>
+          <i class="play" id="play"></i>
+        </div>
+      </section>
+
+      <section class="real">
+        <div class="in">
+          <h2>Il vero Emzon fa anche il resto</h2>
+          <p class="lead">
+            Ingrandisce la timeline sul punto giusto, tiene separati i volumi di gioco e microfono, salva in coda mentre lavori e taglia al fotogramma. L’originale resta
+            dov’è.
+          </p>
+          <figure>
+            <img
+              src="media/main.webp"
+              width="2880"
+              height="1800"
+              alt="La finestra di Emzon con la stessa corsa aperta e la parte da tenere fra due linee viola"
+              loading="lazy"
+              decoding="async"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="wall">
+        <div class="in">
+          <div>
+            <h2>Una serata di clip, una dopo l’altra</h2>
+            <p>
+              Trascina una cartella intera: Emzon parte dalla clip più recente e con un tasto passi alla prossima. I video restano sul tuo computer, senza account e senza
+              connessione.
+            </p>
+          </div>
+          <div class="tiles">
+            <figure>
+              <img src="media/tramonto.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>5:00</figcaption>
+            </figure>
+            <figure>
+              <img src="media/notte.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>3:12</figcaption>
+            </figure>
+            <figure>
+              <img src="media/neve.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>5:00</figcaption>
+            </figure>
+            <figure>
+              <img src="media/alba.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>1:26</figcaption>
+            </figure>
+            <figure>
+              <img src="media/canyon.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>5:00</figcaption>
+            </figure>
+            <figure>
+              <img src="media/tempesta.webp" alt="" width="640" height="440" loading="lazy" decoding="async" />
+              <figcaption>1:04</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="board">
+        <div class="in">
+          <h2>Quasi tutto senza mouse</h2>
+          <p class="told" id="told" aria-live="polite">Premi un tasto bianco.</p>
+          <div class="kb" id="kb">
+            <div>
+              <span aria-hidden="true">Esc</span>
+              <button class="live" data-k="1">1</button>
+              <button class="live" data-k="2">2</button>
+              <span aria-hidden="true">3</span>
+              <span aria-hidden="true">4</span>
+              <span aria-hidden="true">5</span>
+              <span aria-hidden="true">6</span>
+              <span aria-hidden="true">7</span>
+              <span aria-hidden="true">8</span>
+              <span aria-hidden="true">9</span>
+              <span aria-hidden="true">0</span>
+              <span aria-hidden="true" data-w="1.6"></span>
+              <button class="live" data-k="Pag↑">Pag↑</button>
+            </div>
+            <div>
+              <span aria-hidden="true" data-w="1.5"></span>
+              <button class="live" data-k="Q">Q</button>
+              <button class="live" data-k="W">W</button>
+              <span aria-hidden="true">E</span>
+              <span aria-hidden="true">R</span>
+              <span aria-hidden="true">T</span>
+              <span aria-hidden="true">Y</span>
+              <span aria-hidden="true">U</span>
+              <span aria-hidden="true">I</span>
+              <button class="live" data-k="O">O</button>
+              <span aria-hidden="true">P</span>
+              <span aria-hidden="true" data-w="1.1"></span>
+              <button class="live" data-k="Pag↓">Pag↓</button>
+            </div>
+            <div>
+              <span aria-hidden="true" data-w="1.8"></span>
+              <button class="live" data-k="A">A</button>
+              <span aria-hidden="true">S</span>
+              <span aria-hidden="true">D</span>
+              <button class="live" data-k="F">F</button>
+              <span aria-hidden="true">G</span>
+              <span aria-hidden="true">H</span>
+              <span aria-hidden="true">J</span>
+              <span aria-hidden="true">K</span>
+              <span aria-hidden="true">L</span>
+              <button class="live wide" data-k="Invio" data-w="2.2">Invio</button>
+              <span aria-hidden="true"></span>
+            </div>
+            <div>
+              <span aria-hidden="true" data-w="2.3">Maiusc</span>
+              <span aria-hidden="true">Z</span>
+              <span aria-hidden="true">X</span>
+              <span aria-hidden="true">C</span>
+              <span aria-hidden="true">V</span>
+              <span aria-hidden="true">B</span>
+              <span aria-hidden="true">N</span>
+              <span aria-hidden="true">M</span>
+              <span aria-hidden="true">,</span>
+              <span aria-hidden="true">.</span>
+              <span aria-hidden="true" data-w="1.3"></span>
+              <span aria-hidden="true"></span>
+              <span aria-hidden="true"></span>
+            </div>
+            <div>
+              <span aria-hidden="true" data-w="1.4">Ctrl</span>
+              <span aria-hidden="true" data-w="1.1"></span>
+              <span aria-hidden="true" data-w="1.1">Alt</span>
+              <button class="live wide" data-k="Spazio" data-w="6">Spazio</button>
+              <span aria-hidden="true" data-w="1.1"></span>
+              <button class="live" data-k="←">←</button>
+              <span aria-hidden="true"></span>
+              <button class="live" data-k="→">→</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="more" id="funzioni">
+        <div class="in">
+          <h2>Le altre funzioni</h2>
+          <div class="about">
+            <h3>Audio multitraccia</h3>
+            <p>
+              NVIDIA ShadowPlay può registrare gioco e microfono su due tracce separate. Emzon le apre tutte insieme, ognuna col suo volume: alzi la voce, abbassi il
+              gioco, o spegni il microfono se dietro parlava qualcuno.
+            </p>
+          </div>
+          <div class="mix" id="mix">
+            <div class="row">
+              <div>
+                <div class="name">Gioco<span id="v1">100%</span></div>
+                <div class="knobs">
+                  <button class="cap" id="m1" aria-pressed="false" aria-label="Silenzia il gioco">
+                    1<svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.25"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+                      <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+                      <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+                    </svg></button
+                  ><input type="range" id="g1" min="0" max="150" value="100" step="5" autocomplete="off" aria-label="Volume: gioco" />
+                </div>
+              </div>
+              <canvas id="w1"></canvas>
+            </div>
+            <div class="row">
+              <div>
+                <div class="name">Microfono<span id="v2">100%</span></div>
+                <div class="knobs">
+                  <button class="cap" id="m2" aria-pressed="false" aria-label="Silenzia il microfono">
+                    2<svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.25"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+                      <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+                      <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+                    </svg></button
+                  ><input type="range" id="g2" min="0" max="150" value="100" step="5" autocomplete="off" aria-label="Volume: microfono" />
+                </div>
+              </div>
+              <canvas id="w2"></canvas>
+            </div>
+            <div class="row out">
+              <div>
+                <div class="name">Nel file salvato</div>
+                <p id="mixed" aria-live="polite">Una traccia sola, mescolata come la senti.</p>
+              </div>
+              <canvas id="w3"></canvas>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Solo l’audio</dt>
+              <dd>Con A salvi soltanto il suono, in MP3, WAV o OGG. Emzon apre anche i file audio, per esempio quelli di una soundboard.</dd>
+            </div>
+            <div>
+              <dt>Coda dei salvataggi</dt>
+              <dd>Ogni salvataggio va avanti da solo, e intanto tagli un’altra clip.</dd>
+            </div>
+            <div>
+              <dt>Anteprima leggera</dt>
+              <dd>Le clip pesanti possono girare a metà risoluzione, così scorrono fluide. Il file salvato parte sempre dall’originale.</dd>
+            </div>
+            <div>
+              <dt>File supportati</dt>
+              <dd>Video MP4, MKV, MOV, M4V, WebM e AVI. Audio MP3, WAV, OGG, Opus, FLAC, M4A e AIFF.</dd>
+            </div>
+            <div>
+              <dt>Codec</dt>
+              <dd>Le clip in H.264, HEVC e AV1 si salvano nello stesso codec, le altre in H.264.</dd>
+            </div>
+            <div>
+              <dt>Originali</dt>
+              <dd>Restano come sono. Se preferisci, le copie vanno in una cartella fissa o prendono il posto dell’originale, che finisce nel Cestino.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="take">
+        <div class="in">
+          <img src="mark.svg" alt="" width="300" height="300" />
+          <div>
+            <h2>Scarica Emzon</h2>
+            <a class="go" data-get href="https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe"><span>Scarica per Windows</span></a>
+            <ul>
+              <li><b>Windows 10 o 11, 64 bit</b>Con una scheda NVIDIA salva più in fretta, senza funziona lo stesso.</li>
+              <li><b>Al primo avvio Windows chiede</b>Emzon non è firmato: scegli Ulteriori informazioni, poi Esegui comunque.</li>
+              <li><b>Gratis, codice aperto</b>Licenza GPL-3.0, tutto su <a href="https://github.com/iperuranio/Emzon">GitHub</a>.</li>
+              <li>
+                <b>Senza installare</b>C’è la <a href="https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-win-x64.zip">versione portatile</a> in uno zip.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="in">
+        <span>Emzon, di Metessi</span><a href="https://github.com/iperuranio/Emzon">GitHub</a><a href="https://github.com/iperuranio/Emzon/releases">Versioni</a>
+      </div>
+    </footer>
+    <script src="download.js" defer></script>
+    <script src="site.js" defer></script>
+  </body>
+</html>

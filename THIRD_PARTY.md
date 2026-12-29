@@ -12,4 +12,6 @@ Emzon is released under the GNU General Public License v3.0 (see `LICENSE`). The
 | Send2Trash | 2.1.0 | BSD-3-Clause | https://github.com/arsenetar/send2trash |
 | Geist and Geist Mono | variable fonts from Google Fonts | SIL Open Font License 1.1 | https://github.com/vercel/geist-font |
 
+The download page in `site/` also uses Gabarito (SIL Open Font License 1.1, https://github.com/naipefoundry/gabarito); its licence is in `site/fonts/OFL.txt`.
+
 Exact copies of the FFmpeg and libmpv archives used by the build are attached to the `vendor-1` release of this repository.
