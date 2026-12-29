@@ -2,6 +2,7 @@
 <h1 align="center">Emzon</h1>
 <p align="center">Open a game clip, cut what you don't need, save it. In a few seconds.</p>
 <p align="center"><a href="https://github.com/iperuranio/Emzon/releases/latest/download/Emzon-Setup.exe"><b>Download Emzon for Windows</b></a></p>
+<p align="center"><a href="https://emzon.metessi.dev/">Try cutting a clip on the site</a></p>
 <p align="center"><a href="README.md">Italiano</a> &nbsp;&nbsp;&nbsp; English</p>
 
 ![The Emzon window: the video on top, below it the timeline with the part to keep between two violet lines](docs/images/main.webp)
